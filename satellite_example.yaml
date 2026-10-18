@@ -1,0 +1,5 @@
+# Exemple de carte satellite : copie ce fichier, adapte les valeurs, puis charge-le dans le viewer.
+image: satellite.png        # ton image PNG/JPG (nord en haut), dans le même dossier
+resolution: 0.2899      # mètres par pixel (distance réelle / distance en pixels)
+origin: [0.0, 0.0, 0.0] # position (m) du coin BAS-GAUCHE de l'image : x, y, (yaw ignoré)
+negate: 0
