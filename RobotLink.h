@@ -7,7 +7,8 @@
 //
 //  {"type":"scan","angle_min":0.0,"angle_inc":0.01745,"range_min":0.05,"range_max":8.0,
 //   "ranges":[1.2, 1.3, 0, ...]}                       // metres, robot frame
-//  {"type":"odom","dx":0.02,"dy":0.0,"dtheta":0.01}     // motion since last odom, robot frame (m, m, rad)
+//  {"type":"odom","dx":0.02,"dy":0.0,"dtheta":0.01}     // motion since last odom, robot frame
+//  {"type":"odom_pose","x":0.1,"y":0.0,"theta":0.05}    // pose relative to first odom sample
 //  {"type":"reset","x":1.5,"y":1.5,"theta":0.0}         // set absolute pose (map frame)
 class RobotLink : public QObject {
     Q_OBJECT
@@ -26,6 +27,7 @@ public:
 signals:
     void scanReceived(const LidarScan &scan);
     void odometryReceived(double dx, double dy, double dtheta);
+    void odomPoseReceived(double x, double y, double theta);  // relative to first sample
     void poseReset(double x, double y, double theta);
 
 private slots:

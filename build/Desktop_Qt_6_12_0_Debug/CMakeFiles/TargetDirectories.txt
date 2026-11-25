@@ -1,0 +1,8 @@
+/home/tristan/Documents/ECE/lidar_dog/build/Desktop_Qt_6_12_0_Debug/CMakeFiles/uninstall.dir
+/home/tristan/Documents/ECE/lidar_dog/build/Desktop_Qt_6_12_0_Debug/CMakeFiles/LidarMapViewer_uninstall.dir
+/home/tristan/Documents/ECE/lidar_dog/build/Desktop_Qt_6_12_0_Debug/CMakeFiles/lidar_viewer.dir
+/home/tristan/Documents/ECE/lidar_dog/build/Desktop_Qt_6_12_0_Debug/CMakeFiles/test.dir
+/home/tristan/Documents/ECE/lidar_dog/build/Desktop_Qt_6_12_0_Debug/CMakeFiles/edit_cache.dir
+/home/tristan/Documents/ECE/lidar_dog/build/Desktop_Qt_6_12_0_Debug/CMakeFiles/rebuild_cache.dir
+/home/tristan/Documents/ECE/lidar_dog/build/Desktop_Qt_6_12_0_Debug/CMakeFiles/lidar_viewer_autogen_timestamp_deps.dir
+/home/tristan/Documents/ECE/lidar_dog/build/Desktop_Qt_6_12_0_Debug/CMakeFiles/lidar_viewer_autogen.dir

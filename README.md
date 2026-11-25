@@ -1,7 +1,31 @@
-# Lidar Map Viewer (Qt 6 / C++)
+# Go2 Patrol (Qt 6 / C++)
 
-Shows a ROS-style occupancy-grid map (.yaml + .pgm) with the robot, its trail and live lidar
-points on top. Data arrives over WiFi as UDP/JSON.
+Occupancy-grid map (.yaml + .pgm) with the Unitree Go2, its trail and live lidar points.
+A patrol zone (4 corners) draws a QGC-style survey path that can be published as
+`nav_msgs/Path`. Lidar and odometry still arrive over WiFi as UDP/JSON.
+
+No GPS: place the dog once on the map, then live UDP odom from the Go2
+(`type:odom` on port 5005) moves it by the same deltas (robot frame).
+
+## Patrol
+1. Load a map (the grid stays visible behind the zone).
+2. **Poser la zone**, click four corners, drag a number to move it. Right-drag pans.
+3. Spacing, margin and angle rebuild the magenta lawnmower path. It starts at the end closest to the dog.
+4. **Envoyer le chemin** sends the path as **UDP JSON** to the Go2
+   (`192.168.23.251:5006`). Poses are converted to the dog's frame at send
+   time (`frame_id: robot_start`): the Go2 treats its current odom as origin,
+   so map↔odom mismatch no longer sends it into a wall.
+
+```json
+{"type":"path","frame_id":"robot_start","seq":1,"poses":[{"x":0.5,"y":0.0,"theta":0.0}, ...]}
+```
+
+On the dog: `ros2 launch go2_patrol_control patrol.launch.py`
+(listens path UDP `:5006`, streams odom back to the PC `:5005`).
+Enable **Start listening** on the GUI (port 5005).
+
+Build needs Qt 6 (Widgets, Network). ROS 2 Jazzy is picked up from `/opt/ros/jazzy` when present;
+without it the path is drawn but not published.
 
 ## Build (Qt Creator)
 1. File > Open File or Project > select `CMakeLists.txt`, pick a Qt 6 kit (needs Widgets + Network).

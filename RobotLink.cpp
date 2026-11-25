@@ -75,6 +75,11 @@ void RobotLink::handleDatagram(const QByteArray &data)
         emit odometryReceived(o.value("dx").toDouble(0.0),
                               o.value("dy").toDouble(0.0),
                               o.value("dtheta").toDouble(0.0));
+    } else if (type == "odom_pose") {
+        ++m_odomCount;
+        emit odomPoseReceived(o.value("x").toDouble(0.0),
+                              o.value("y").toDouble(0.0),
+                              o.value("theta").toDouble(0.0));
     } else if (type == "reset") {
         emit poseReset(o.value("x").toDouble(0.0),
                        o.value("y").toDouble(0.0),

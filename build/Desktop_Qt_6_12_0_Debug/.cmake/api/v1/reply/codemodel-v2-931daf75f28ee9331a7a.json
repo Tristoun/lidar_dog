@@ -1,0 +1,96 @@
+{
+	"configurations" : 
+	[
+		{
+			"directories" : 
+			[
+				{
+					"build" : ".",
+					"jsonFile" : "directory-.-Debug-f5ebdc15457944623624.json",
+					"minimumCMakeVersion" : 
+					{
+						"string" : "3.20"
+					},
+					"projectIndex" : 0,
+					"source" : ".",
+					"targetIndexes" : 
+					[
+						0,
+						1,
+						2,
+						3,
+						4
+					]
+				}
+			],
+			"name" : "Debug",
+			"projects" : 
+			[
+				{
+					"directoryIndexes" : 
+					[
+						0
+					],
+					"name" : "LidarMapViewer",
+					"targetIndexes" : 
+					[
+						0,
+						1,
+						2,
+						3,
+						4
+					]
+				}
+			],
+			"targets" : 
+			[
+				{
+					"directoryIndex" : 0,
+					"id" : "LidarMapViewer_uninstall::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-LidarMapViewer_uninstall-Debug-0302833fd86eaa4b64f6.json",
+					"name" : "LidarMapViewer_uninstall",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "lidar_viewer::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-lidar_viewer-Debug-51e79338f79b51e9ee47.json",
+					"name" : "lidar_viewer",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "lidar_viewer_autogen::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-lidar_viewer_autogen-Debug-bb2bbea467f49628ee96.json",
+					"name" : "lidar_viewer_autogen",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "lidar_viewer_autogen_timestamp_deps::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-lidar_viewer_autogen_timestamp_deps-Debug-89d88441db848c5b6830.json",
+					"name" : "lidar_viewer_autogen_timestamp_deps",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "uninstall::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-uninstall-Debug-e6c044738d70a76fed52.json",
+					"name" : "uninstall",
+					"projectIndex" : 0
+				}
+			]
+		}
+	],
+	"kind" : "codemodel",
+	"paths" : 
+	{
+		"build" : "/home/tristan/Documents/ECE/lidar_dog/build/Desktop_Qt_6_12_0_Debug",
+		"source" : "/home/tristan/Documents/ECE/lidar_dog"
+	},
+	"version" : 
+	{
+		"major" : 2,
+		"minor" : 7
+	}
+}
