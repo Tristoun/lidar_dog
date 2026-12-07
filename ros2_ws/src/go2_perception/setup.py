@@ -14,7 +14,7 @@ setup(
         ('share/' + package_name, ['package.xml']),
         (os.path.join('share', package_name, 'launch'), glob('launch/*.py')),
         (os.path.join('share', package_name, 'models'),
-         glob('models/*.pt')),
+         [p for p in glob('models/*.pt') if '_old' not in p]),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -26,6 +26,7 @@ setup(
         'console_scripts': [
             'perception = go2_perception.perception_node:main',
             'pick_trigger = go2_perception.pick_trigger:main',
+            'obstacles_udp = go2_perception.obstacles_udp:main',
         ],
     },
 )

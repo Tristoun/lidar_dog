@@ -41,6 +41,8 @@ template <> constexpr inline auto MainWindow::qt_create_metaobjectdata<qt_meta_t
         "MainWindow",
         "onLoadMapClicked",
         "",
+        "onShowMapToggled",
+        "on",
         "onScan",
         "LidarScan",
         "scan",
@@ -53,8 +55,10 @@ template <> constexpr inline auto MainWindow::qt_create_metaobjectdata<qt_meta_t
         "y",
         "theta",
         "onPoseReset",
+        "onObstacles",
+        "ObstacleSnapshot",
+        "snap",
         "onListenToggled",
-        "on",
         "applyManualPose",
         "updateStatus",
         "onZoneChanged",
@@ -69,42 +73,50 @@ template <> constexpr inline auto MainWindow::qt_create_metaobjectdata<qt_meta_t
     QtMocHelpers::UintData qt_methods {
         // Slot 'onLoadMapClicked'
         QtMocHelpers::SlotData<void()>(1, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onShowMapToggled'
+        QtMocHelpers::SlotData<void(bool)>(3, 2, QMC::AccessPrivate, QMetaType::Void, {{
+            { QMetaType::Bool, 4 },
+        }}),
         // Slot 'onScan'
-        QtMocHelpers::SlotData<void(const LidarScan &)>(3, 2, QMC::AccessPrivate, QMetaType::Void, {{
-            { 0x80000000 | 4, 5 },
+        QtMocHelpers::SlotData<void(const LidarScan &)>(5, 2, QMC::AccessPrivate, QMetaType::Void, {{
+            { 0x80000000 | 6, 7 },
         }}),
         // Slot 'onOdometry'
-        QtMocHelpers::SlotData<void(double, double, double)>(6, 2, QMC::AccessPrivate, QMetaType::Void, {{
-            { QMetaType::Double, 7 }, { QMetaType::Double, 8 }, { QMetaType::Double, 9 },
+        QtMocHelpers::SlotData<void(double, double, double)>(8, 2, QMC::AccessPrivate, QMetaType::Void, {{
+            { QMetaType::Double, 9 }, { QMetaType::Double, 10 }, { QMetaType::Double, 11 },
         }}),
         // Slot 'onOdomPose'
-        QtMocHelpers::SlotData<void(double, double, double)>(10, 2, QMC::AccessPrivate, QMetaType::Void, {{
-            { QMetaType::Double, 11 }, { QMetaType::Double, 12 }, { QMetaType::Double, 13 },
+        QtMocHelpers::SlotData<void(double, double, double)>(12, 2, QMC::AccessPrivate, QMetaType::Void, {{
+            { QMetaType::Double, 13 }, { QMetaType::Double, 14 }, { QMetaType::Double, 15 },
         }}),
         // Slot 'onPoseReset'
-        QtMocHelpers::SlotData<void(double, double, double)>(14, 2, QMC::AccessPrivate, QMetaType::Void, {{
-            { QMetaType::Double, 11 }, { QMetaType::Double, 12 }, { QMetaType::Double, 13 },
+        QtMocHelpers::SlotData<void(double, double, double)>(16, 2, QMC::AccessPrivate, QMetaType::Void, {{
+            { QMetaType::Double, 13 }, { QMetaType::Double, 14 }, { QMetaType::Double, 15 },
+        }}),
+        // Slot 'onObstacles'
+        QtMocHelpers::SlotData<void(const ObstacleSnapshot &)>(17, 2, QMC::AccessPrivate, QMetaType::Void, {{
+            { 0x80000000 | 18, 19 },
         }}),
         // Slot 'onListenToggled'
-        QtMocHelpers::SlotData<void(bool)>(15, 2, QMC::AccessPrivate, QMetaType::Void, {{
-            { QMetaType::Bool, 16 },
+        QtMocHelpers::SlotData<void(bool)>(20, 2, QMC::AccessPrivate, QMetaType::Void, {{
+            { QMetaType::Bool, 4 },
         }}),
         // Slot 'applyManualPose'
-        QtMocHelpers::SlotData<void()>(17, 2, QMC::AccessPrivate, QMetaType::Void),
+        QtMocHelpers::SlotData<void()>(21, 2, QMC::AccessPrivate, QMetaType::Void),
         // Slot 'updateStatus'
-        QtMocHelpers::SlotData<void()>(18, 2, QMC::AccessPrivate, QMetaType::Void),
+        QtMocHelpers::SlotData<void()>(22, 2, QMC::AccessPrivate, QMetaType::Void),
         // Slot 'onZoneChanged'
-        QtMocHelpers::SlotData<void(const QPolygonF &)>(19, 2, QMC::AccessPrivate, QMetaType::Void, {{
-            { 0x80000000 | 20, 21 },
+        QtMocHelpers::SlotData<void(const QPolygonF &)>(23, 2, QMC::AccessPrivate, QMetaType::Void, {{
+            { 0x80000000 | 24, 25 },
         }}),
         // Slot 'onToolChanged'
-        QtMocHelpers::SlotData<void(int)>(22, 2, QMC::AccessPrivate, QMetaType::Void, {{
-            { QMetaType::Int, 23 },
+        QtMocHelpers::SlotData<void(int)>(26, 2, QMC::AccessPrivate, QMetaType::Void, {{
+            { QMetaType::Int, 27 },
         }}),
         // Slot 'rebuildPatrol'
-        QtMocHelpers::SlotData<void()>(24, 2, QMC::AccessPrivate, QMetaType::Void),
+        QtMocHelpers::SlotData<void()>(28, 2, QMC::AccessPrivate, QMetaType::Void),
         // Slot 'onSendPath'
-        QtMocHelpers::SlotData<void()>(25, 2, QMC::AccessPrivate, QMetaType::Void),
+        QtMocHelpers::SlotData<void()>(29, 2, QMC::AccessPrivate, QMetaType::Void),
     };
     QtMocHelpers::UintData qt_properties {
     };
@@ -129,17 +141,19 @@ void MainWindow::qt_static_metacall(QObject *_o, QMetaObject::Call _c, int _id, 
     if (_c == QMetaObject::InvokeMetaMethod) {
         switch (_id) {
         case 0: _t->onLoadMapClicked(); break;
-        case 1: _t->onScan((*reinterpret_cast<std::add_pointer_t<LidarScan>>(_a[1]))); break;
-        case 2: _t->onOdometry((*reinterpret_cast<std::add_pointer_t<double>>(_a[1])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[2])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[3]))); break;
-        case 3: _t->onOdomPose((*reinterpret_cast<std::add_pointer_t<double>>(_a[1])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[2])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[3]))); break;
-        case 4: _t->onPoseReset((*reinterpret_cast<std::add_pointer_t<double>>(_a[1])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[2])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[3]))); break;
-        case 5: _t->onListenToggled((*reinterpret_cast<std::add_pointer_t<bool>>(_a[1]))); break;
-        case 6: _t->applyManualPose(); break;
-        case 7: _t->updateStatus(); break;
-        case 8: _t->onZoneChanged((*reinterpret_cast<std::add_pointer_t<QPolygonF>>(_a[1]))); break;
-        case 9: _t->onToolChanged((*reinterpret_cast<std::add_pointer_t<int>>(_a[1]))); break;
-        case 10: _t->rebuildPatrol(); break;
-        case 11: _t->onSendPath(); break;
+        case 1: _t->onShowMapToggled((*reinterpret_cast<std::add_pointer_t<bool>>(_a[1]))); break;
+        case 2: _t->onScan((*reinterpret_cast<std::add_pointer_t<LidarScan>>(_a[1]))); break;
+        case 3: _t->onOdometry((*reinterpret_cast<std::add_pointer_t<double>>(_a[1])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[2])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[3]))); break;
+        case 4: _t->onOdomPose((*reinterpret_cast<std::add_pointer_t<double>>(_a[1])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[2])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[3]))); break;
+        case 5: _t->onPoseReset((*reinterpret_cast<std::add_pointer_t<double>>(_a[1])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[2])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[3]))); break;
+        case 6: _t->onObstacles((*reinterpret_cast<std::add_pointer_t<ObstacleSnapshot>>(_a[1]))); break;
+        case 7: _t->onListenToggled((*reinterpret_cast<std::add_pointer_t<bool>>(_a[1]))); break;
+        case 8: _t->applyManualPose(); break;
+        case 9: _t->updateStatus(); break;
+        case 10: _t->onZoneChanged((*reinterpret_cast<std::add_pointer_t<QPolygonF>>(_a[1]))); break;
+        case 11: _t->onToolChanged((*reinterpret_cast<std::add_pointer_t<int>>(_a[1]))); break;
+        case 12: _t->rebuildPatrol(); break;
+        case 13: _t->onSendPath(); break;
         default: ;
         }
     }
@@ -164,14 +178,14 @@ int MainWindow::qt_metacall(QMetaObject::Call _c, int _id, void **_a)
     if (_id < 0)
         return _id;
     if (_c == QMetaObject::InvokeMetaMethod) {
-        if (_id < 12)
+        if (_id < 14)
             qt_static_metacall(this, _c, _id, _a);
-        _id -= 12;
+        _id -= 14;
     }
     if (_c == QMetaObject::RegisterMethodArgumentMetaType) {
-        if (_id < 12)
+        if (_id < 14)
             *reinterpret_cast<QMetaType *>(_a[0]) = QMetaType();
-        _id -= 12;
+        _id -= 14;
     }
     return _id;
 }

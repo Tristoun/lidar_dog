@@ -1,7 +1,9 @@
 /home/tristan/Documents/ECE/lidar_dog/build/Desktop_Qt_6_12_0_Debug/lidar_viewer_autogen/EWIEGA46WW/moc_RobotLink.cpp: /home/tristan/Documents/ECE/lidar_dog/RobotLink.h \
   /home/tristan/Documents/ECE/lidar_dog/build/Desktop_Qt_6_12_0_Debug/lidar_viewer_autogen/moc_predefs.h \
   /home/tristan/Documents/ECE/lidar_dog/LidarScan.h \
+  /home/tristan/Documents/ECE/lidar_dog/ObstacleSnapshot.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QObject \
+  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QPointF \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QVector \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/q17memory.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/q20bit.h \
@@ -9,7 +11,9 @@
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/q20iterator.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/q20memory.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/q20type_traits.h \
+  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/q20utility.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/q23type_traits.h \
+  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/q23utility.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qalgorithms.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qanystringview.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qarraydata.h \
@@ -26,6 +30,7 @@
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qbytearraylist.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qbytearrayview.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qchar.h \
+  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qcheckedint_impl.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qcompare.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qcompare_impl.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qcomparehelpers.h \
@@ -67,6 +72,7 @@
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qobjectdefs_impl.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qoverload.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qpair.h \
+  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qpoint.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qprocessordetection.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qrefcount.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qscopedpointer.h \

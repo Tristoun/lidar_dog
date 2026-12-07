@@ -8,6 +8,7 @@
 RobotLink::RobotLink(QObject *parent) : QObject(parent)
 {
     connect(&m_socket, &QUdpSocket::readyRead, this, &RobotLink::onReadyRead);
+    connect(&m_obstSocket, &QUdpSocket::readyRead, this, &RobotLink::onObstaclesReadyRead);
 }
 
 bool RobotLink::start(quint16 port, QString *error)
@@ -27,6 +28,23 @@ void RobotLink::stop()
     m_socket.close();
 }
 
+bool RobotLink::startObstacles(quint16 port, QString *error)
+{
+    stopObstacles();
+    m_obstacleCount = 0;
+    if (!m_obstSocket.bind(QHostAddress::AnyIPv4, port)) {
+        if (error) *error = m_obstSocket.errorString();
+        return false;
+    }
+    m_obstSocket.setSocketOption(QAbstractSocket::ReceiveBufferSizeSocketOption, 1 << 20);
+    return true;
+}
+
+void RobotLink::stopObstacles()
+{
+    m_obstSocket.close();
+}
+
 void RobotLink::onReadyRead()
 {
     while (m_socket.hasPendingDatagrams()) {
@@ -35,6 +53,47 @@ void RobotLink::onReadyRead()
         m_socket.readDatagram(buf.data(), buf.size());
         handleDatagram(buf);
     }
+}
+
+void RobotLink::onObstaclesReadyRead()
+{
+    while (m_obstSocket.hasPendingDatagrams()) {
+        QByteArray buf;
+        buf.resize(int(m_obstSocket.pendingDatagramSize()));
+        m_obstSocket.readDatagram(buf.data(), buf.size());
+        handleObstaclesDatagram(buf);
+    }
+}
+
+void RobotLink::handleObstaclesDatagram(const QByteArray &data)
+{
+    QJsonParseError pe;
+    const QJsonDocument doc = QJsonDocument::fromJson(data, &pe);
+    if (pe.error != QJsonParseError::NoError || !doc.isObject()) {
+        ++m_badCount;
+        return;
+    }
+    const QJsonObject o = doc.object();
+    if (o.value("type").toString() != QLatin1String("obstacles")) {
+        ++m_badCount;
+        return;
+    }
+
+    ObstacleSnapshot snap;
+    snap.frontBlocked = o.value("front_blocked").toBool(false);
+    snap.frontClearance = o.value("front_clearance").toDouble(0.0);
+    snap.frontXMin = o.value("front_x_min").toDouble(0.25);
+    snap.frontXMax = o.value("front_x_max").toDouble(1.50);
+    snap.frontYHalf = o.value("front_y_half").toDouble(0.30);
+    snap.gridRes = o.value("grid_res").toDouble(0.20);
+    const QJsonArray arr = o.value("obstacles").toArray();
+    snap.points.reserve(arr.size());
+    for (const QJsonValue &v : arr) {
+        const QJsonObject p = v.toObject();
+        snap.points.append(QPointF(p.value("x").toDouble(0.0), p.value("y").toDouble(0.0)));
+    }
+    ++m_obstacleCount;
+    emit obstaclesReceived(snap);
 }
 
 void RobotLink::handleDatagram(const QByteArray &data)

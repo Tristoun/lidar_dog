@@ -18,11 +18,13 @@ from launch_ros.actions import Node
 
 # ---------------------------------------------------------------------------
 # Flags (True/False) — aussi surchargeables en CLI :
-#   enable_cam_tf / enable_perception / enable_pick_trigger / enable_foxglove
+#   enable_cam_tf / enable_perception / enable_pick_trigger /
+#   enable_obstacles / enable_foxglove
 # ---------------------------------------------------------------------------
 ENABLE_CAM_TF = "true"
 ENABLE_PERCEPTION = "true"
 ENABLE_PICK_TRIGGER = "true"
+ENABLE_OBSTACLES = "true"   # UDP :5012 → /go2/obstacle_* + front_*
 ENABLE_FOXGLOVE = "false"
 # ---------------------------------------------------------------------------
 # IP (à changer si besoin) — aussi dans cyclonedds_wifi_host.xml + robot Jetson
@@ -64,6 +66,7 @@ def generate_launch_description():
     enable_cam_tf = LaunchConfiguration("enable_cam_tf")
     enable_perception = LaunchConfiguration("enable_perception")
     enable_pick_trigger = LaunchConfiguration("enable_pick_trigger")
+    enable_obstacles = LaunchConfiguration("enable_obstacles")
     enable_foxglove = LaunchConfiguration("enable_foxglove")
 
     return LaunchDescription([
@@ -72,6 +75,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             "enable_pick_trigger", default_value=ENABLE_PICK_TRIGGER
         ),
+        DeclareLaunchArgument("enable_obstacles", default_value=ENABLE_OBSTACLES),
         DeclareLaunchArgument("enable_foxglove", default_value=ENABLE_FOXGLOVE),
 
         SetEnvironmentVariable("RMW_IMPLEMENTATION", "rmw_cyclonedds_cpp"),
@@ -110,12 +114,12 @@ def generate_launch_description():
                 "enable_raw_depth": True,
                 "enable_yolo": True,
                 "model_path": model,
-                "imgsz": 640,
-                "conf": 0.35,
+                "imgsz": 960,
+                "conf": 0.6,
                 "publish_annotated": True,
-                "min_depth": 0.15,
+                "min_depth": 0.25, # both cams (color and depth) dont see before ~50cm in real life
                 "max_depth": 4.0,
-                "depth_margin": 0.15,
+                "depth_margin": 0.15, # fraction of the bbox size
                 "frame_id": "camera_color_optical_frame",
                 "marker_scale": 0.12,
             }],
@@ -133,6 +137,18 @@ def generate_launch_description():
                 "min_conf": 0.35,
                 "confirm_sec": 3.0,
                 "coast_sec": 60.0,
+            }],
+        ),
+        # Jetson go2_obstacles → UDP :5012 (évite DDS Foxy↔Jazzy)
+        Node(
+            condition=IfCondition(enable_obstacles),
+            package="go2_perception",
+            executable="obstacles_udp",
+            name="go2_obstacles_udp",
+            output="screen",
+            parameters=[{
+                "udp_port": 5012,
+                "frame_id": "base_link",
             }],
         ),
         Node(

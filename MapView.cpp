@@ -55,9 +55,46 @@ void MapView::setMap(const OccupancyMap &map)
     update();
 }
 
+void MapView::clearMap()
+{
+    m_map = OccupancyMap();
+    m_mapRgb = QImage();
+    m_mapOverlay = QImage();
+    update();
+}
+
+void MapView::setShowMap(bool on)
+{
+    m_showMap = on;
+    update();
+}
+
 void MapView::setGeoOrigin(double latitudeDeg, double longitudeDeg)
 {
     m_geo->setOrigin(latitudeDeg, longitudeDeg);
+}
+
+void MapView::setObstacles(const ObstacleSnapshot &snap)
+{
+    const double c = std::cos(m_pose.theta);
+    const double s = std::sin(m_pose.theta);
+    auto toWorld = [&](double bx, double by) {
+        return QPointF(m_pose.x + c * bx - s * by, m_pose.y + s * bx + c * by);
+    };
+
+    m_obstacles.clear();
+    m_obstacles.reserve(snap.points.size());
+    for (const QPointF &p : snap.points)
+        m_obstacles.append(toWorld(p.x(), p.y()));
+
+    m_obstGrid = snap.gridRes > 1e-3 ? snap.gridRes : 0.20;
+    update();
+}
+
+void MapView::clearObstacles()
+{
+    m_obstacles.clear();
+    update();
 }
 
 void MapView::setRobotPose(const Pose2D &pose)
@@ -136,17 +173,36 @@ void MapView::setPatrolPath(const QVector<Pose2D> &path)
 
 void MapView::fitToMap()
 {
-    QRectF r = m_map.isValid() ? m_map.worldRect() : QRectF();
+    QRectF r;
+    if (m_showMap && m_map.isValid())
+        r = m_map.worldRect();
     if (!m_zone.isEmpty())
         r = r.isValid() ? r.united(m_zone.boundingRect()) : m_zone.boundingRect();
+    if (!m_obstacles.isEmpty()) {
+        QRectF o(m_obstacles.first(), QSizeF(0, 0));
+        for (const QPointF &p : m_obstacles)
+            o = o.united(QRectF(p, QSizeF(0, 0)));
+        r = r.isValid() ? r.united(o) : o;
+    }
     if (!r.isValid())
-        r = QRectF(m_pose.x - 5.0, m_pose.y - 5.0, 10.0, 10.0);
-    r.adjust(-0.6, -0.6, 0.6, 0.6);
+        r = QRectF(m_pose.x - 4.0, m_pose.y - 4.0, 8.0, 8.0);
+    else
+        r = r.united(QRectF(m_pose.x - 1.0, m_pose.y - 1.0, 2.0, 2.0));
+    r.adjust(-0.8, -0.8, 0.8, 0.8);
     if (r.width() < 0.5) r.setWidth(0.5);
     if (r.height() < 0.5) r.setHeight(0.5);
     m_zoom = std::min(width() / r.width(), height() / r.height()) * 0.92;
     m_center = r.center();
     update();
+}
+
+void MapView::drawObstacles(QPainter &p) const
+{
+    const double r = std::max(0.08, m_obstGrid * 0.45);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(255, 140, 30, 210));
+    for (const QPointF &pt : m_obstacles)
+        p.drawEllipse(pt, r, r);
 }
 
 QTransform MapView::worldToScreen() const
@@ -204,6 +260,8 @@ void MapView::commitZoneClick()
 
 void MapView::drawGeo(QPainter &p)
 {
+    if (!m_showMap)
+        return;
     const QRectF world = QRectF(screenToWorld(QPointF(0, 0)),
                                 screenToWorld(QPointF(width(), height()))).normalized();
     m_geo->request(world, m_zoom);
@@ -234,7 +292,7 @@ void MapView::drawGrid(QPainter &p) const
     while (step * m_zoom < 28.0) step *= 2.0;
     while (step > 0.25 && step * m_zoom > 110.0) step *= 0.5;
 
-    const bool overMap = m_geo->hasImagery();
+    const bool overMap = m_showMap && m_geo->hasImagery();
     QPen minor(QColor(255, 255, 255, overMap ? 40 : 28), 1.0);
     minor.setCosmetic(true);
     QPen major(QColor(overMap ? 255 : 255, overMap ? 255 : 255, overMap ? 255 : 255, overMap ? 90 : 58), 1.0);
@@ -423,27 +481,29 @@ void MapView::drawHandlesAndHud(QPainter &p) const
                    .arg(m_pose.y, 0, 'f', 2)
                    .arg(m_pose.theta * 180.0 / kPi, 0, 'f', 1)
                    .arg(m_zoom, 0, 'f', 0)
-                   .arg(m_map.isValid() || m_geo->hasImagery()
-                            ? QString()
-                            : QStringLiteral("   (%1)").arg(m_geo->status()))
+                   .arg(m_showMap && !(m_map.isValid() || m_geo->hasImagery())
+                            ? QStringLiteral("   (%1)").arg(m_geo->status())
+                            : QString())
                    .arg(cursor));
 
     p.setPen(Qt::NoPen);
     p.setBrush(QColor(8, 12, 16, 170));
-    p.drawRoundedRect(QRectF(8, height() - 40, 460, 26), 4, 4);
+    p.drawRoundedRect(QRectF(8, height() - 40, 560, 26), 4, 4);
     const int ly = height() - 22;
     p.setPen(QColor(255, 96, 64));
     p.drawText(16, ly, QStringLiteral("zone"));
     p.setPen(QColor(255, 70, 200));
     p.drawText(70, ly, QStringLiteral("patrouille"));
+    p.setPen(QColor(255, 150, 40));
+    p.drawText(168, ly, QStringLiteral("obstacles"));
     p.setPen(QColor(80, 230, 140));
-    p.drawText(168, ly, QStringLiteral("chien"));
+    p.drawText(268, ly, QStringLiteral("chien"));
     p.setPen(QColor(210, 218, 226));
     const QString mode = (m_tool == Tool::EditZone)
         ? QStringLiteral("outil zone  ·  %1/4 coins").arg(m_zone.size())
         : QStringLiteral("outil navigation");
-    p.drawText(230, ly, mode);
-    if (m_geo->hasImagery()) {
+    p.drawText(330, ly, mode);
+    if (m_showMap && m_geo->hasImagery()) {
         p.setPen(QColor(230, 230, 230, 200));
         const QString credit = m_geo->status();
         p.drawText(width() - 70, height() - 22, credit);
@@ -462,10 +522,12 @@ void MapView::paintEvent(QPaintEvent *)
     p.fillRect(rect(), QColor(28, 34, 38));
     p.setTransform(worldToScreen());
 
-    drawGeo(p);
+    if (m_showMap) {
+        drawGeo(p);
+    }
     drawGrid(p);
 
-    if (m_map.isValid()) {
+    if (m_showMap && m_map.isValid()) {
         const QImage &img = (m_geo->hasImagery() && !m_mapOverlay.isNull()) ? m_mapOverlay
                             : (!m_mapRgb.isNull() ? m_mapRgb : m_map.image());
         const double res = m_map.resolution();
@@ -477,6 +539,7 @@ void MapView::paintEvent(QPaintEvent *)
         p.restore();
     }
 
+    drawObstacles(p);
     drawZoneAndPath(p);
 
     if (m_showTrail && m_trail.size() > 1) {

@@ -47,7 +47,7 @@ class PerceptionNode(Node):
         self.enable_yolo = bool(p("enable_yolo", True).value)
         self.model_path = str(p("model_path", "yolov8n.pt").value)
         self.imgsz = int(p("imgsz", 640).value)
-        self.conf = float(p("conf", 0.35).value)
+        self.conf = float(p("conf", 0.5).value)
         self.publish_annotated = bool(p("publish_annotated", True).value)
         self.min_depth = float(p("min_depth", 0.15).value)
         self.max_depth = float(p("max_depth", 4.0).value)
@@ -149,7 +149,7 @@ class PerceptionNode(Node):
         self._device = 0 if torch.cuda.is_available() else "cpu"
         try:
             self._model = YOLO(self.model_path)
-            dummy = np.zeros((480, 640, 3), dtype=np.uint8)
+            dummy = np.zeros((480, 640, 3), dtype=np.uint8) #size of stream img
             self._model.predict(
                 dummy,
                 imgsz=self.imgsz,

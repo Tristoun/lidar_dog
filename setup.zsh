@@ -1,0 +1,1 @@
+/home/tristan/Documents/ECE/lidar_dog/ros2_ws/setup.zsh

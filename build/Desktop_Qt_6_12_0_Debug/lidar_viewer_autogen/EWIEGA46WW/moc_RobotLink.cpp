@@ -52,7 +52,11 @@ template <> constexpr inline auto RobotLink::qt_create_metaobjectdata<qt_meta_ta
         "y",
         "theta",
         "poseReset",
-        "onReadyRead"
+        "obstaclesReceived",
+        "ObstacleSnapshot",
+        "snap",
+        "onReadyRead",
+        "onObstaclesReadyRead"
     };
 
     QtMocHelpers::UintData qt_methods {
@@ -72,8 +76,14 @@ template <> constexpr inline auto RobotLink::qt_create_metaobjectdata<qt_meta_ta
         QtMocHelpers::SignalData<void(double, double, double)>(13, 2, QMC::AccessPublic, QMetaType::Void, {{
             { QMetaType::Double, 10 }, { QMetaType::Double, 11 }, { QMetaType::Double, 12 },
         }}),
+        // Signal 'obstaclesReceived'
+        QtMocHelpers::SignalData<void(const ObstacleSnapshot &)>(14, 2, QMC::AccessPublic, QMetaType::Void, {{
+            { 0x80000000 | 15, 16 },
+        }}),
         // Slot 'onReadyRead'
-        QtMocHelpers::SlotData<void()>(14, 2, QMC::AccessPrivate, QMetaType::Void),
+        QtMocHelpers::SlotData<void()>(17, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onObstaclesReadyRead'
+        QtMocHelpers::SlotData<void()>(18, 2, QMC::AccessPrivate, QMetaType::Void),
     };
     QtMocHelpers::UintData qt_properties {
     };
@@ -101,7 +111,9 @@ void RobotLink::qt_static_metacall(QObject *_o, QMetaObject::Call _c, int _id, v
         case 1: _t->odometryReceived((*reinterpret_cast<std::add_pointer_t<double>>(_a[1])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[2])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[3]))); break;
         case 2: _t->odomPoseReceived((*reinterpret_cast<std::add_pointer_t<double>>(_a[1])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[2])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[3]))); break;
         case 3: _t->poseReset((*reinterpret_cast<std::add_pointer_t<double>>(_a[1])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[2])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[3]))); break;
-        case 4: _t->onReadyRead(); break;
+        case 4: _t->obstaclesReceived((*reinterpret_cast<std::add_pointer_t<ObstacleSnapshot>>(_a[1]))); break;
+        case 5: _t->onReadyRead(); break;
+        case 6: _t->onObstaclesReadyRead(); break;
         default: ;
         }
     }
@@ -113,6 +125,8 @@ void RobotLink::qt_static_metacall(QObject *_o, QMetaObject::Call _c, int _id, v
         if (QtMocHelpers::indexOfMethod<void (RobotLink::*)(double , double , double )>(_a, &RobotLink::odomPoseReceived, 2))
             return;
         if (QtMocHelpers::indexOfMethod<void (RobotLink::*)(double , double , double )>(_a, &RobotLink::poseReset, 3))
+            return;
+        if (QtMocHelpers::indexOfMethod<void (RobotLink::*)(const ObstacleSnapshot & )>(_a, &RobotLink::obstaclesReceived, 4))
             return;
     }
 }
@@ -136,14 +150,14 @@ int RobotLink::qt_metacall(QMetaObject::Call _c, int _id, void **_a)
     if (_id < 0)
         return _id;
     if (_c == QMetaObject::InvokeMetaMethod) {
-        if (_id < 5)
+        if (_id < 7)
             qt_static_metacall(this, _c, _id, _a);
-        _id -= 5;
+        _id -= 7;
     }
     if (_c == QMetaObject::RegisterMethodArgumentMetaType) {
-        if (_id < 5)
+        if (_id < 7)
             *reinterpret_cast<QMetaType *>(_a[0]) = QMetaType();
-        _id -= 5;
+        _id -= 7;
     }
     return _id;
 }
@@ -170,5 +184,11 @@ void RobotLink::odomPoseReceived(double _t1, double _t2, double _t3)
 void RobotLink::poseReset(double _t1, double _t2, double _t3)
 {
     QMetaObject::activate<void>(this, &staticMetaObject, 3, nullptr, _t1, _t2, _t3);
+}
+
+// SIGNAL 4
+void RobotLink::obstaclesReceived(const ObstacleSnapshot & _t1)
+{
+    QMetaObject::activate<void>(this, &staticMetaObject, 4, nullptr, _t1);
 }
 QT_WARNING_POP

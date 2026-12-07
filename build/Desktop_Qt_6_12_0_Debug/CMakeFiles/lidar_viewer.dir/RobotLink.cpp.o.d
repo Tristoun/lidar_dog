@@ -337,6 +337,12 @@ CMakeFiles/lidar_viewer.dir/RobotLink.cpp.o: \
  /home/tristan/Documents/ECE/lidar_dog/LidarScan.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QVector \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qvector.h \
+ /home/tristan/Documents/ECE/lidar_dog/ObstacleSnapshot.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QPointF \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qpoint.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qcheckedint_impl.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/q23utility.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/q20utility.h \
  /home/tristan/Documents/ECE/lidar_dog/Pose2D.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QJsonArray \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qjsonarray.h \
@@ -371,8 +377,6 @@ CMakeFiles/lidar_viewer.dir/RobotLink.cpp.o: \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qhash.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qvarlengtharray.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qalloc.h \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/q23utility.h \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/q20utility.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qregularexpression.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qurl.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/quuid.h \

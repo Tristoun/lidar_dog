@@ -3,6 +3,7 @@
   /home/tristan/Documents/ECE/lidar_dog/GeoTiles.h \
   /home/tristan/Documents/ECE/lidar_dog/LidarScan.h \
   /home/tristan/Documents/ECE/lidar_dog/MapView.h \
+  /home/tristan/Documents/ECE/lidar_dog/ObstacleSnapshot.h \
   /home/tristan/Documents/ECE/lidar_dog/OccupancyMap.h \
   /home/tristan/Documents/ECE/lidar_dog/PathPublisher.h \
   /home/tristan/Documents/ECE/lidar_dog/PatrolPath.h \

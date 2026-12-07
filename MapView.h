@@ -5,11 +5,12 @@
 
 #include "GeoTiles.h"
 #include "LidarScan.h"
+#include "ObstacleSnapshot.h"
 #include "OccupancyMap.h"
 #include "Pose2D.h"
 
-// Draws (bottom to top): grid, occupancy map, patrol zone, patrol path,
-// trail, lidar, robot, zone handles.
+// Draws (bottom to top): optional satellite/occupancy, grid, obstacles,
+// patrol zone, path, trail, robot, handles.
 // Navigate: drag = pan, wheel = zoom, double-click = fit.
 // EditZone: click = drop a corner (4 max), drag a numbered corner to move it,
 //           right-drag = pan.
@@ -21,17 +22,22 @@ public:
     explicit MapView(QWidget *parent = nullptr);
 
     void setMap(const OccupancyMap &map);
+    void clearMap();
     // Local frame origin on Earth. x = east metres, y = north metres.
     void setGeoOrigin(double latitudeDeg, double longitudeDeg);
     void setRobotPose(const Pose2D &pose);
     void addScan(const LidarScan &scan);   // placed using the CURRENT pose
+    void setObstacles(const ObstacleSnapshot &snap);  // base_link → world via pose
 
     void setFollow(bool on);
     bool follow() const { return m_follow; }
     void setShowTrail(bool on) { m_showTrail = on; update(); }
+    void setShowMap(bool on);              // satellite + occupancy (default off)
+    bool showMap() const { return m_showMap; }
     void setScanHistory(int n);
     void clearTrail() { m_trail.clear(); update(); }
     void clearScans() { m_scans.clear(); update(); }
+    void clearObstacles();
     void fitToMap();
 
     void setTool(Tool tool);
@@ -42,6 +48,7 @@ public:
     void clearZone();
 
     void setPatrolPath(const QVector<Pose2D> &path);
+    int obstacleCount() const { return m_obstacles.size(); }
 
 signals:
     void followChanged(bool on);          // user panned, follow switched off
@@ -65,6 +72,7 @@ private:
 
     void drawGeo(QPainter &p);
     void drawGrid(QPainter &p) const;
+    void drawObstacles(QPainter &p) const;
     void drawZoneAndPath(QPainter &p) const;
     void drawRobot(QPainter &p) const;
     void drawHandlesAndHud(QPainter &p) const;
@@ -77,6 +85,8 @@ private:
     QPolygonF m_trail;
     std::deque<QPolygonF> m_scans;   // world-space points, oldest first
     int m_scanHistory = 1;
+    QVector<QPointF> m_obstacles;    // world frame
+    double m_obstGrid = 0.20;
 
     Tool m_tool = Tool::Navigate;
     QPolygonF m_zone;
@@ -92,10 +102,11 @@ private:
     QPointF m_cursorWorld;
 
     QPointF m_center{0.0, 0.0};      // world point at the widget centre
-    double m_zoom = 4.0;             // pixels per metre (~250 m across the view)
+    double m_zoom = 20.0;            // pixels per metre (local obstacle view)
     bool m_needsFit = false;
     bool m_follow = false;
     bool m_showTrail = true;
+    bool m_showMap = false;          // satellite / occupancy — off by default
     bool m_dragging = false;
     QPointF m_lastMouse;
 };

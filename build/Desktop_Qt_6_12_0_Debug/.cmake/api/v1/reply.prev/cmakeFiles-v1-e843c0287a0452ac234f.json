@@ -5765,14 +5765,6 @@
 		{
 			"isExternal" : true,
 			"path" : "/opt/ros/jazzy/share/nav_msgs/cmake/rosidl_cmake_aggregate_target-extras.cmake"
-		},
-		{
-			"isExternal" : true,
-			"path" : "/opt/ros/jazzy/share/std_msgs/cmake/std_msgsConfig-version.cmake"
-		},
-		{
-			"isExternal" : true,
-			"path" : "/opt/ros/jazzy/share/std_msgs/cmake/std_msgsConfig.cmake"
 		}
 	],
 	"kind" : "cmakeFiles",

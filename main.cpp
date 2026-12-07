@@ -61,6 +61,8 @@ int main(int argc, char *argv[])
     if (parser.isSet(mapOpt))
         w.loadMap(parser.value(mapOpt));
     w.startListening(static_cast<quint16>(parser.value(portOpt).toUInt()));
+    // 5012 = go2_perception ; Qt listens on 5013 (Jetson dual-sends)
+    w.startObstaclesListening(5013);
 
     const int rc = app.exec();
 #ifdef LIDAR_DOG_HAS_ROS2

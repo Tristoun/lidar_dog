@@ -77,7 +77,10 @@ ros2 launch go2_perception perception.launch.py
 Foxglove (autre terminal, **même** `source setup.bash`) :
 ```bash
 ros2 run foxglove_bridge foxglove_bridge
-# Fixed Frame = base_link · /go2/memory_markers · /go2/camera/image/compressed
+# Fixed Frame = base_link
+# /go2/memory_markers · /go2/camera/image/compressed
+# /go2/obstacle_markers · /go2/front_corridor_markers
+# /go2/front_blocked · /go2/front_clearance   (UDP :5012 depuis Jetson)
 ```
 
 ### Trigger pick

@@ -410,8 +410,9 @@ CMakeFiles/lidar_viewer.dir/lidar_viewer_autogen/mocs_compilation.cpp.o: \
  /usr/include/c++/13/deque /usr/include/c++/13/bits/stl_deque.h \
  /usr/include/c++/13/bits/deque.tcc \
  /home/tristan/Documents/ECE/lidar_dog/build/Desktop_Qt_6_12_0_Debug/lidar_viewer_autogen/EWIEGA46WW/../../../../LidarScan.h \
- /home/tristan/Documents/ECE/lidar_dog/build/Desktop_Qt_6_12_0_Debug/lidar_viewer_autogen/EWIEGA46WW/../../../../OccupancyMap.h \
+ /home/tristan/Documents/ECE/lidar_dog/build/Desktop_Qt_6_12_0_Debug/lidar_viewer_autogen/EWIEGA46WW/../../../../ObstacleSnapshot.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QPointF \
+ /home/tristan/Documents/ECE/lidar_dog/build/Desktop_Qt_6_12_0_Debug/lidar_viewer_autogen/EWIEGA46WW/../../../../OccupancyMap.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QString \
  /home/tristan/Documents/ECE/lidar_dog/build/Desktop_Qt_6_12_0_Debug/lidar_viewer_autogen/EWIEGA46WW/../../../../Pose2D.h \
  /home/tristan/Documents/ECE/lidar_dog/build/Desktop_Qt_6_12_0_Debug/lidar_viewer_autogen/EWIEGA46WW/../../../../PathPublisher.h \

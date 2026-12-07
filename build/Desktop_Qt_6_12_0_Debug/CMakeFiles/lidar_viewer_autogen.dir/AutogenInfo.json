@@ -1451,6 +1451,12 @@
 			null
 		],
 		[
+			"/home/tristan/Documents/ECE/lidar_dog/ObstacleSnapshot.h",
+			"Mu",
+			"EWIEGA46WW/moc_ObstacleSnapshot.cpp",
+			null
+		],
+		[
 			"/home/tristan/Documents/ECE/lidar_dog/OccupancyMap.h",
 			"Mu",
 			"EWIEGA46WW/moc_OccupancyMap.cpp",

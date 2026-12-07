@@ -45,6 +45,7 @@ add_executable(lidar_viewer
     PatrolPath.h PatrolPath.cpp
     GeoTiles.h GeoTiles.cpp
     LidarScan.h
+    ObstacleSnapshot.h
     Pose2D.h
 )
 

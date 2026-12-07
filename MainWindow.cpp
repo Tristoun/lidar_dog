@@ -48,52 +48,56 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     setWindowTitle("Go2 Patrol");
     m_view = new MapView(this);
     setCentralWidget(m_view);
+    m_view->setShowMap(false);
 
     QToolBar *tb = addToolBar("View");
     tb->setMovable(false);
 
-    QAction *aLoad = tb->addAction("Load map...");
-    connect(aLoad, &QAction::triggered, this, &MainWindow::onLoadMapClicked);
+    m_mapCheck = new QCheckBox(QStringLiteral("Carte"));
+    m_mapCheck->setChecked(false);
+    m_mapCheck->setToolTip(QStringLiteral(
+        "Fond satellite + occupancy (.yaml). Off = vue locale obstacles."));
+    tb->addWidget(m_mapCheck);
+    connect(m_mapCheck, &QCheckBox::toggled, this, &MainWindow::onShowMapToggled);
 
-    QAction *aFit = tb->addAction("Fit view");
+    m_loadMapAction = tb->addAction(QStringLiteral("Load map..."));
+    connect(m_loadMapAction, &QAction::triggered, this, &MainWindow::onLoadMapClicked);
+
+    QAction *aFit = tb->addAction(QStringLiteral("Fit view"));
     connect(aFit, &QAction::triggered, m_view, &MapView::fitToMap);
 
-    m_followCheck = new QCheckBox("Follow robot");
+    m_followCheck = new QCheckBox(QStringLiteral("Follow"));
     tb->addWidget(m_followCheck);
     connect(m_followCheck, &QCheckBox::toggled, m_view, &MapView::setFollow);
     connect(m_view, &MapView::followChanged, m_followCheck, &QCheckBox::setChecked);
 
-    auto *trailCheck = new QCheckBox("Trail");
+    auto *trailCheck = new QCheckBox(QStringLiteral("Trail"));
     trailCheck->setChecked(true);
     tb->addWidget(trailCheck);
     connect(trailCheck, &QCheckBox::toggled, m_view, &MapView::setShowTrail);
 
-    QAction *aClear = tb->addAction("Clear trail");
-    connect(aClear, &QAction::triggered, m_view, [this] { m_view->clearTrail(); m_view->clearScans(); });
-
-    tb->addSeparator();
-    tb->addWidget(new QLabel(" Scans kept: "));
-    auto *histSpin = new QSpinBox;
-    histSpin->setRange(1, 50);
-    histSpin->setValue(1);
-    tb->addWidget(histSpin);
-    connect(histSpin, qOverload<int>(&QSpinBox::valueChanged), m_view, &MapView::setScanHistory);
+    QAction *aClear = tb->addAction(QStringLiteral("Clear trail"));
+    connect(aClear, &QAction::triggered, m_view, [this] {
+        m_view->clearTrail();
+        m_view->clearScans();
+    });
 
     addToolBarBreak();
     QToolBar *tb2 = addToolBar("Link");
     tb2->setMovable(false);
 
-    tb2->addWidget(new QLabel("UDP port: "));
+    tb2->addWidget(new QLabel(QStringLiteral(" UDP odom: ")));
     m_portSpin = new QSpinBox;
     m_portSpin->setRange(1024, 65535);
     m_portSpin->setValue(5005);
     tb2->addWidget(m_portSpin);
 
-    m_listenAction = tb2->addAction("Start listening");
+    m_listenAction = tb2->addAction(QStringLiteral("Start listening"));
     m_listenAction->setCheckable(true);
     connect(m_listenAction, &QAction::toggled, this, &MainWindow::onListenToggled);
 
     buildPatrolDock();
+    setMapUiEnabled(false);
 
     m_statusLabel = new QLabel;
     statusBar()->addWidget(m_statusLabel, 1);
@@ -105,6 +109,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     connect(&m_link, &RobotLink::odometryReceived, this, &MainWindow::onOdometry);
     connect(&m_link, &RobotLink::odomPoseReceived, this, &MainWindow::onOdomPose);
     connect(&m_link, &RobotLink::poseReset, this, &MainWindow::onPoseReset);
+    connect(&m_link, &RobotLink::obstaclesReceived, this, &MainWindow::onObstacles);
     connect(m_view, &MapView::zoneChanged, this, &MainWindow::onZoneChanged);
 
     m_view->setRobotPose(m_pose);
@@ -136,7 +141,8 @@ void MainWindow::buildPatrolDock()
     auto *poseBox = new QGroupBox(QStringLiteral("Position du chien"));
     auto *poseLay = new QVBoxLayout(poseBox);
     auto *poseHint = new QLabel(QStringLiteral(
-        "Position statique. Le fond satellite part de cette origine : x = est, y = nord."));
+        "Origine locale. Obstacles = base_link transformé ici. "
+        "Avec Carte : x = est, y = nord."));
     poseHint->setObjectName("hintLabel");
     poseHint->setWordWrap(true);
     poseLay->addWidget(poseHint);
@@ -161,8 +167,14 @@ void MainWindow::buildPatrolDock()
 
     auto *form = new QFormLayout;
     form->setLabelAlignment(Qt::AlignLeft);
-    form->addRow(QStringLiteral("latitude"), m_lat);
-    form->addRow(QStringLiteral("longitude"), m_lon);
+
+    m_latLonRow = new QWidget;
+    auto *llLay = new QFormLayout(m_latLonRow);
+    llLay->setContentsMargins(0, 0, 0, 0);
+    llLay->addRow(QStringLiteral("latitude"), m_lat);
+    llLay->addRow(QStringLiteral("longitude"), m_lon);
+    form->addRow(m_latLonRow);
+
     form->addRow(QStringLiteral("x"), m_poseX);
     form->addRow(QStringLiteral("y"), m_poseY);
     form->addRow(QStringLiteral("cap"), m_poseYaw);
@@ -193,7 +205,7 @@ void MainWindow::buildPatrolDock()
     zoneLay->addLayout(toolRow);
 
     auto *hint = new QLabel(QStringLiteral(
-        "Clic : un coin. Glisser un numéro. Clic droit : déplacer la carte."));
+        "Clic : un coin. Glisser un numéro. Clic droit : déplacer la vue."));
     hint->setObjectName("hintLabel");
     hint->setWordWrap(true);
     zoneLay->addWidget(hint);
@@ -244,8 +256,7 @@ void MainWindow::buildPatrolDock()
     m_pathLabel = new QLabel;
     m_pathLabel->setWordWrap(true);
     rosLay->addWidget(m_pathLabel);
-    m_topicEdit = new QLineEdit(QStringLiteral("/go2/patrol_path"));
-    m_frameEdit = new QLineEdit(QStringLiteral("map"));
+
     m_robotHostEdit = new QLineEdit(QStringLiteral("192.168.23.251"));
     m_pathPortSpin = new QSpinBox;
     m_pathPortSpin->setRange(1, 65535);
@@ -253,15 +264,12 @@ void MainWindow::buildPatrolDock()
     auto *rosForm = new QFormLayout;
     rosForm->addRow(QStringLiteral("robot IP"), m_robotHostEdit);
     rosForm->addRow(QStringLiteral("UDP path"), m_pathPortSpin);
-    rosForm->addRow(QStringLiteral("frame"), m_frameEdit);
-    rosForm->addRow(QStringLiteral("topic local"), m_topicEdit);
     rosLay->addLayout(rosForm);
 
     m_sendBtn = new QPushButton(QStringLiteral("Envoyer le chemin"));
     m_sendBtn->setObjectName("sendButton");
     m_sendBtn->setToolTip(QStringLiteral(
-        "Envoie le path en JSON UDP au Go2 (port 5006). "
-        "Évite le DDS Jazzy→Foxy cassé sur std_msgs/String."));
+        "Envoie le path en JSON UDP au Go2 (port 5006)."));
     connect(m_sendBtn, &QPushButton::clicked, this, &MainWindow::onSendPath);
     rosLay->addWidget(m_sendBtn);
 
@@ -320,8 +328,27 @@ void MainWindow::buildPatrolDock()
     refreshZoneLabel();
 }
 
+void MainWindow::setMapUiEnabled(bool on)
+{
+    m_loadMapAction->setEnabled(on);
+    m_loadMapAction->setVisible(on);
+    m_latLonRow->setVisible(on);
+}
+
+void MainWindow::onShowMapToggled(bool on)
+{
+    m_view->setShowMap(on);
+    setMapUiEnabled(on);
+    if (!on)
+        m_view->clearMap();
+    updateStatus();
+}
+
 bool MainWindow::loadMap(const QString &yamlPath)
 {
+    if (!m_mapCheck->isChecked())
+        m_mapCheck->setChecked(true);
+
     OccupancyMap map;
     QString err;
     if (!map.load(yamlPath, &err)) {
@@ -348,6 +375,17 @@ void MainWindow::startListening(quint16 port)
     m_listenAction->setChecked(true);
 }
 
+void MainWindow::startObstaclesListening(quint16 port)
+{
+    QString err;
+    if (!m_link.startObstacles(port, &err)) {
+        statusBar()->showMessage(
+            QStringLiteral("Obstacles UDP :%1 indisponible — %2").arg(port).arg(err), 8000);
+        return;
+    }
+    updateStatus();
+}
+
 void MainWindow::onLoadMapClicked()
 {
     const QString path = QFileDialog::getOpenFileName(
@@ -362,7 +400,6 @@ void MainWindow::onScan(const LidarScan &scan)
 
 void MainWindow::onOdometry(double dx, double dy, double dtheta)
 {
-    // Legacy incremental packets. Prefer odom_pose when available.
     if (m_odomAnchored)
         return;
     m_poseUserSet = true;
@@ -373,8 +410,6 @@ void MainWindow::onOdometry(double dx, double dy, double dtheta)
 
 void MainWindow::onOdomPose(double x, double y, double theta)
 {
-    // x,y,theta = pose relative to the robot's first odom sample.
-    // Anchor once on the dog's current map placement, then apply rigidly.
     if (!m_odomAnchored) {
         m_odomAnchor = m_pose;
         m_odomAnchored = true;
@@ -401,9 +436,13 @@ void MainWindow::onPoseReset(double x, double y, double theta)
     rebuildPatrol();
 }
 
+void MainWindow::onObstacles(const ObstacleSnapshot &snap)
+{
+    m_view->setObstacles(snap);
+}
+
 void MainWindow::applyManualPose()
 {
-    // Re-anchor live odom on the new placement.
     m_odomAnchored = false;
     onPoseReset(m_poseX->value(), m_poseY->value(), m_poseYaw->value() * kPi / 180.0);
 }
@@ -427,10 +466,10 @@ void MainWindow::onListenToggled(bool on)
             m_listenAction->setChecked(false);
             return;
         }
-        m_listenAction->setText("Stop listening");
+        m_listenAction->setText(QStringLiteral("Stop listening"));
     } else {
         m_link.stop();
-        m_listenAction->setText("Start listening");
+        m_listenAction->setText(QStringLiteral("Start listening"));
     }
     updateStatus();
 }
@@ -495,8 +534,6 @@ void MainWindow::rebuildPatrol()
 
 void MainWindow::onSendPath()
 {
-    // Express the magenta path in the dog's frame at send time. The Go2 then
-    // treats its current odom as (0,0,0) — no map↔odom TF needed.
     QVector<Pose2D> relative;
     relative.reserve(m_patrol.size());
     const double c = std::cos(m_pose.theta);
@@ -511,10 +548,11 @@ void MainWindow::onSendPath()
         relative.push_back(r);
     }
 
-    m_odomAnchored = false;  // re-anchor live odom on the next odom_pose
+    m_odomAnchored = false;
 
     QString err;
-    if (!m_ros.publish(relative, QStringLiteral("robot_start"), m_topicEdit->text(),
+    if (!m_ros.publish(relative, QStringLiteral("robot_start"),
+                       QStringLiteral("/go2/patrol_path"),
                        m_robotHostEdit->text(),
                        static_cast<quint16>(m_pathPortSpin->value()), &err)) {
         m_rosLabel->setText(err);
@@ -529,14 +567,19 @@ void MainWindow::onSendPath()
 void MainWindow::updateStatus()
 {
     const QString net = m_link.isListening()
-        ? QStringLiteral("Listening on UDP :%1").arg(m_link.port())
-        : QStringLiteral("Not listening");
+        ? QStringLiteral("odom :%1").arg(m_link.port())
+        : QStringLiteral("odom off");
+    const QString obst = m_link.isListeningObstacles()
+        ? QStringLiteral("obst :%1 (%2)")
+              .arg(m_link.obstaclesPort())
+              .arg(m_view->obstacleCount())
+        : QStringLiteral("obst off");
     m_statusLabel->setText(
-        QStringLiteral("%1  |  scans: %2  odom: %3  bad packets: %4  |  pose x=%5 y=%6 yaw=%7°")
+        QStringLiteral("%1  |  %2  |  odom pkts: %3  |  carte: %4  |  x=%5 y=%6 yaw=%7°")
             .arg(net)
-            .arg(m_link.scanCount())
+            .arg(obst)
             .arg(m_link.odomCount())
-            .arg(m_link.badCount())
+            .arg(m_mapCheck->isChecked() ? QStringLiteral("on") : QStringLiteral("off"))
             .arg(m_pose.x, 0, 'f', 2)
             .arg(m_pose.y, 0, 'f', 2)
             .arg(m_pose.theta * 180.0 / kPi, 0, 'f', 1));

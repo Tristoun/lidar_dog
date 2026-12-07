@@ -401,8 +401,9 @@ CMakeFiles/lidar_viewer.dir/MapView.cpp.o: \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QVector \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qvector.h \
  /home/tristan/Documents/ECE/lidar_dog/LidarScan.h \
- /home/tristan/Documents/ECE/lidar_dog/OccupancyMap.h \
+ /home/tristan/Documents/ECE/lidar_dog/ObstacleSnapshot.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QPointF \
+ /home/tristan/Documents/ECE/lidar_dog/OccupancyMap.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QString \
  /home/tristan/Documents/ECE/lidar_dog/Pose2D.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QApplication \

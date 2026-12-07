@@ -1,11 +1,11 @@
 # Go2 Patrol (Qt 6 / C++)
 
-Occupancy-grid map (.yaml + .pgm) with the Unitree Go2, its trail and live lidar points.
-A patrol zone (4 corners) draws a QGC-style survey path that can be published as
-`nav_msgs/Path`. Lidar and odometry still arrive over WiFi as UDP/JSON.
+Vue locale **obstacles** (UDP `:5012` depuis Jetson) pour poser une zone de
+patrouille. Toggle **Carte** (off par défaut) pour satellite / occupancy `.yaml`.
 
-No GPS: place the dog once on the map, then live UDP odom from the Go2
-(`type:odom` on port 5005) moves it by the same deltas (robot frame).
+Odom UDP `:5005`. Path envoyé UDP `:5006` au Go2.
+
+No GPS: place the dog once, then live UDP odom from the Go2 moves it.
 
 ## Patrol
 1. Load a map (the grid stays visible behind the zone).
