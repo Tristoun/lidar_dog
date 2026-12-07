@@ -1,9 +1,10 @@
 """Host PC — perception / pick / TF / foxglove.
 
-Active ou coupe chaque nœud en changeant les flags ENABLE_* ci-dessous
-(True/False), ou en ligne de commande :
+Chemins relatifs à ros2_ws (portable sur tout PC).
+IP hardcodées à adapter — voir commentaires + README.
 
-  ros2 launch go2_perception perception.launch.py enable_yolo_node:=false
+  source …/lidar_dog/setup.zsh   # ou ros2_ws/setup.zsh
+  ros2 launch go2_perception perception.launch.py
 """
 
 import os
@@ -16,17 +17,43 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 # ---------------------------------------------------------------------------
-# Flags (édite ici / commente mentalement) — surchargés par les args launch
+# Flags (True/False) — aussi surchargeables en CLI :
+#   enable_cam_tf / enable_perception / enable_pick_trigger / enable_foxglove
 # ---------------------------------------------------------------------------
-ENABLE_CAM_TF = "true"          # TF base_link → camera_color_optical_frame
-ENABLE_PERCEPTION = "true"      # UDP JPEG + YOLO + Detection3D
-ENABLE_PICK_TRIGGER = "true"    # tracks + /go2/pick_sequence + /go2/arm_reset
-ENABLE_FOXGLOVE = "false"       # foxglove_bridge (optionnel)
+ENABLE_CAM_TF = "true"
+ENABLE_PERCEPTION = "true"
+ENABLE_PICK_TRIGGER = "true"
+ENABLE_FOXGLOVE = "false"
+# ---------------------------------------------------------------------------
+# IP (à changer si besoin) — aussi dans cyclonedds_wifi_host.xml + robot Jetson
+ROBOT_IP = "192.168.23.251"
 # ---------------------------------------------------------------------------
 
-_CYCLONE = "file:///home/tristan/pfe_ws/scripts/cyclonedds_wifi_host.xml"
-_VENV = "/home/tristan/Documents/ECE/lidar_dog/ros2_ws/.venv_perception"
+
+def _ros2_ws_root():
+    """ros2_ws : LIDAR_DOG_WS (setup.zsh) ou relatif au fichier launch."""
+    env = os.environ.get("LIDAR_DOG_WS")
+    if env and os.path.isfile(os.path.join(env, "cyclonedds_wifi_host.xml")):
+        return os.path.abspath(env)
+    here = os.path.dirname(os.path.abspath(__file__))
+    candidates = [
+        os.path.abspath(os.path.join(here, "..", "..", "..")),  # src/.../launch
+        os.path.abspath(os.path.join(here, "..", "..", "..", "..", "..")),  # install
+    ]
+    for cand in candidates:
+        if os.path.isfile(os.path.join(cand, "cyclonedds_wifi_host.xml")):
+            return cand
+    return candidates[0]
+
+
+_WS = _ros2_ws_root()
+_CYCLONE = os.environ.get("CYCLONEDDS_URI") or (
+    "file://" + os.path.join(_WS, "cyclonedds_wifi_host.xml")
+)
+_VENV = os.path.join(_WS, ".venv_perception")
 _VENV_PY = os.path.join(_VENV, "bin", "python")
+if not os.path.isfile(_VENV_PY):
+    _VENV_PY = "python3"
 
 
 def generate_launch_description():
@@ -100,7 +127,7 @@ def generate_launch_description():
             name="go2_pick_trigger",
             output="screen",
             parameters=[{
-                "robot_ip": "192.168.23.251",
+                "robot_ip": ROBOT_IP,
                 "robot_udp_port": 5010,
                 "status_udp_port": 5011,
                 "min_conf": 0.35,
