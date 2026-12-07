@@ -19,14 +19,13 @@ Détections :
 ## Build / launch (PC)
 
 ```bash
-cd /home/tristan/Documents/ECE/lidar_dog/ros2_ws
-source /opt/ros/jazzy/setup.bash
+source ~/Documents/ECE/lidar_dog/setup.zsh
+cd ~/Documents/ECE/lidar_dog/ros2_ws
 colcon build --packages-select go2_perception
-source install/setup.bash
-export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
-export ROS_DOMAIN_ID=0
-export CYCLONEDDS_URI=file:///home/tristan/pfe_ws/scripts/cyclonedds_wifi_host.xml
+source install/setup.zsh   # ou re-source setup.zsh
 ros2 launch go2_perception perception.launch.py
+# toggles : enable_cam_tf / enable_perception / enable_pick_trigger / enable_foxglove
+#   ros2 launch go2_perception perception.launch.py enable_foxglove:=true
 ```
 
 ## Tracks + déclencher approche + séquence D1 v2
