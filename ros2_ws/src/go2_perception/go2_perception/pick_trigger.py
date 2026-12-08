@@ -6,6 +6,7 @@
 - /go2/pick_sequence Bool → UDP pick au Jetson (pose à jour via odom).
 """
 import json
+import math
 import socket
 import time
 
@@ -35,12 +36,20 @@ class PickTrigger(Node):
         self.allow_unconfirmed = bool(p("allow_unconfirmed", False).value)
         self.marker_scale = float(p("memory_marker_scale", 0.14).value)
         self.marker_frame = str(p("memory_marker_frame", "base_link").value)
+        # Pendant la patrouille : mémoire puis déclenchement auto à proximité
+        self.auto_trigger = bool(p("auto_trigger", True).value)
+        # Fire dès qu'un track mémorisé est à ≤1 m (base_link)
+        self.auto_trigger_dist = float(p("auto_trigger_dist", 1.0).value)
+        self.auto_trigger_min_dist = float(p("auto_trigger_min_dist", 0.10).value)
 
         self.tracker = DetectionTracker(
             confirm_sec=self.confirm_sec,
             coast_sec=self.coast_sec,
             min_conf=self.min_conf,
         )
+        self._pick_busy = False
+        self._sent_track_ids = set()
+        self._last_wait_log = 0.0
 
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._status_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -62,11 +71,18 @@ class PickTrigger(Node):
         self.create_subscription(Bool, "/go2/arm_reset", self.on_arm_reset, 10)
         self.create_timer(0.1, self._poll_status)
         self.create_timer(0.1, self._publish_tracks)
+        self.create_timer(0.2, self._maybe_auto_trigger)
 
         self.get_logger().info(
             "trigger /go2/pick_sequence → UDP %s:%d · /go2/arm_reset → home · "
-            "confirm≥%.1fs · memory markers → /go2/memory_markers"
-            % (self.robot_ip, self.robot_port, self.confirm_sec)
+            "confirm≥%.1fs · auto_trigger=%s dist≤%.2fm · memory → /go2/memory_markers"
+            % (
+                self.robot_ip,
+                self.robot_port,
+                self.confirm_sec,
+                self.auto_trigger,
+                self.auto_trigger_dist,
+            )
         )
 
     def on_det(self, msg):
@@ -94,9 +110,96 @@ class PickTrigger(Node):
         self.get_logger().info("arm_reset → home envoyé")
         self.status_pub.publish(String(data="arm_reset_sent"))
 
+    def _track_base_xy(self, track):
+        """(bx, by, dist) en base_link si possible."""
+        if track.frame == "odom" and self.tracker.robot_pose is not None:
+            ox, oy, oyaw = self.tracker.robot_pose
+            bx, by, _bz = odom_to_base(track.x, track.y, track.z, ox, oy, oyaw)
+            return bx, by, math.hypot(bx, by)
+        if track.frame == "camera":
+            bx, by, _bz = optical_to_base(track.x, track.y, track.z)
+            return bx, by, math.hypot(bx, by)
+        return track.x, track.y, math.hypot(track.x, track.y)
+
+    def _fire_pick(self, track, reason="manual"):
+        payload = self.tracker.pick_payload(track)
+        self._send(payload)
+        self._pick_busy = True
+        self._sent_track_ids.add(int(track.track_id))
+        _bx, _by, dist = self._track_base_xy(track)
+        self.get_logger().info(
+            "pick[%s] track=%d %s frame=%s xyz=(%.2f,%.2f,%.2f) dist=%.2f visible=%s"
+            % (
+                reason,
+                track.track_id,
+                track.label,
+                payload.get("frame_id"),
+                payload["x"],
+                payload["y"],
+                payload["z"],
+                dist,
+                track.visible,
+            )
+        )
+        self.status_pub.publish(
+            String(
+                data="sent id=%d %s dist=%.2f %s"
+                % (track.track_id, track.label, dist, reason)
+            )
+        )
+
+    def _maybe_auto_trigger(self):
+        if not self.auto_trigger or self._pick_busy:
+            return
+        # Tous les tracks confirmés en mémoire (pas seulement le "best")
+        cands = [t for t in self.tracker.tracks.values() if t.confirmed]
+        if not cands:
+            return
+        best = None
+        best_dist = 1e9
+        for tr in cands:
+            if int(tr.track_id) in self._sent_track_ids:
+                continue
+            _bx, _by, dist = self._track_base_xy(tr)
+            if dist < best_dist:
+                best_dist = dist
+                best = tr
+        if best is None:
+            return
+        now = time.monotonic()
+        if best_dist > self.auto_trigger_dist:
+            if now - self._last_wait_log >= 2.0:
+                self._last_wait_log = now
+                self.get_logger().info(
+                    "mémoire track=%d dist=%.2fm frame=%s odom=%s — attend ≤%.2fm"
+                    % (
+                        best.track_id,
+                        best_dist,
+                        best.frame,
+                        self.tracker.robot_pose is not None,
+                        self.auto_trigger_dist,
+                    )
+                )
+                self.status_pub.publish(
+                    String(
+                        data="wait_near id=%d dist=%.2f need<=%.2f odom=%s"
+                        % (
+                            best.track_id,
+                            best_dist,
+                            self.auto_trigger_dist,
+                            self.tracker.robot_pose is not None,
+                        )
+                    )
+                )
+            return
+        if best_dist < self.auto_trigger_min_dist:
+            return
+        self._fire_pick(best, reason="auto_near")
+
     def on_trigger(self, msg):
         if not msg.data:
             self._send({"type": "cancel"})
+            self._pick_busy = False
             self.get_logger().info("cancel envoyé")
             return
 
@@ -113,26 +216,7 @@ class PickTrigger(Node):
             self.status_pub.publish(String(data="no_confirmed_track"))
             return
 
-        payload = self.tracker.pick_payload(track)
-        self._send(payload)
-        self.get_logger().info(
-            "pick track=%d %s frame=%s xyz=(%.2f,%.2f,%.2f) visible=%s since_seen=%.1fs"
-            % (
-                track.track_id,
-                track.label,
-                payload.get("frame_id"),
-                payload["x"],
-                payload["y"],
-                payload["z"],
-                track.visible,
-                track.since_seen(),
-            )
-        )
-        self.status_pub.publish(
-            String(
-                data="sent id=%d %s visible=%s" % (track.track_id, track.label, track.visible)
-            )
-        )
+        self._fire_pick(track, reason="manual")
 
     def _send(self, payload):
         try:
@@ -261,6 +345,22 @@ class PickTrigger(Node):
             if text:
                 self.status_pub.publish(String(data=text))
                 self.get_logger().info("[robot] %s" % text)
+                low = text.lower()
+                if low.startswith(
+                    (
+                        "sequence_done",
+                        "sequence_exit",
+                        "sequence_timeout",
+                        "sequence_fail",
+                        "idle",
+                        "canceled",
+                    )
+                ):
+                    self._pick_busy = False
+                elif low.startswith(
+                    ("approaching", "approach_done", "sequence_start", "busy")
+                ):
+                    self._pick_busy = True
 
     def destroy_node(self):
         try:

@@ -137,6 +137,10 @@ def generate_launch_description():
                 "min_conf": 0.35,
                 "confirm_sec": 3.0,
                 "coast_sec": 60.0,
+                # Mémoire pendant la patrouille → fire auto quand proche
+                "auto_trigger": True,
+                "auto_trigger_dist": 1.0,
+                "auto_trigger_min_dist": 0.10,
             }],
         ),
         # Jetson go2_obstacles → UDP :5012 (évite DDS Foxy↔Jazzy)

@@ -88,6 +88,18 @@ class DetectionTracker:
     def set_robot_pose(self, x, y, yaw, now=None):
         self.robot_pose = (float(x), float(y), float(yaw))
         self.robot_pose_time = time.monotonic() if now is None else now
+        # Passe les tracks encore en "camera" → odom pour que la dist
+        # suive le robot pendant la patrouille (mémoire hors FOV).
+        ox, oy, oyaw = self.robot_pose
+        for tr in self.tracks.values():
+            if tr.frame != "camera":
+                continue
+            bx, by, bz = optical_to_base(
+                tr.x, tr.y, tr.z, self.cam_tx, self.cam_ty, self.cam_tz
+            )
+            wx, wy, wz = base_to_odom(bx, by, bz, ox, oy, oyaw)
+            tr.x, tr.y, tr.z = wx, wy, wz
+            tr.frame = "odom"
 
     def _bearing(self, x, y, z):
         n = _hypot3(x, y, z)
