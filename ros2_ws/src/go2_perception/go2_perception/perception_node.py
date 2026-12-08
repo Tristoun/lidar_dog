@@ -50,7 +50,7 @@ class PerceptionNode(Node):
         self.conf = float(p("conf", 0.5).value)
         self.publish_annotated = bool(p("publish_annotated", True).value)
         self.min_depth = float(p("min_depth", 0.15).value)
-        self.max_depth = float(p("max_depth", 4.0).value)
+        self.max_depth = float(p("max_depth", 8.0).value)
         self.depth_margin = float(p("depth_margin", 0.15).value)
         self.frame_id = str(p("frame_id", "camera_color_optical_frame").value)
         self.marker_scale = float(p("marker_scale", 0.12).value)

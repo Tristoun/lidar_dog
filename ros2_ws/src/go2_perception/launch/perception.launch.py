@@ -118,7 +118,7 @@ def generate_launch_description():
                 "conf": 0.6,
                 "publish_annotated": True,
                 "min_depth": 0.25, # both cams (color and depth) dont see before ~50cm in real life
-                "max_depth": 4.0,
+                "max_depth": 8.0,
                 "depth_margin": 0.15, # fraction of the bbox size
                 "frame_id": "camera_color_optical_frame",
                 "marker_scale": 0.12,
