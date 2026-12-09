@@ -27,6 +27,7 @@ setup(
             'perception = go2_perception.perception_node:main',
             'pick_trigger = go2_perception.pick_trigger:main',
             'obstacles_udp = go2_perception.obstacles_udp:main',
+            'cmd_vel_udp = go2_perception.cmd_vel_udp:main',
         ],
     },
 )

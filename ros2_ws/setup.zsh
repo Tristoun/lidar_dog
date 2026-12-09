@@ -1,11 +1,12 @@
 #!/usr/bin/env zsh
 # Portable — chemins relatifs à ros2_ws.
-# Défaut ROS 2 = Foxy (override : ROS_DISTRO=jazzy source setup.zsh)
+# Défaut ROS 2 = Jazzy (override : ROS_DISTRO=foxy source setup.zsh)
 #
 #   source <repo>/setup.zsh
 #   source <repo>/ros2_ws/setup.zsh
 #
-# IP : éditer cyclonedds_wifi_host.xml + ROBOT_IP (voir README).
+# Force CYCLONEDDS_URI vers cyclonedds_wifi_host.xml (ignore cdr2027 / autre projet).
+# Met à jour NetworkInterface address = IP wifi 192.168.23.x du PC si dispo.
 
 if [[ -n "${ZSH_VERSION:-}" ]]; then
   _this="${(%):-%N}"
@@ -26,7 +27,8 @@ if [[ ! -f "$WS/install/setup.zsh" && ! -f "$WS/install/setup.bash" ]]; then
 fi
 
 export LIDAR_DOG_WS="$WS"
-: "${ROS_DISTRO:=foxy}"
+# Host PC lab = Jazzy ; Jetson = Foxy
+: "${ROS_DISTRO:=jazzy}"
 
 if [[ -f "/opt/ros/$ROS_DISTRO/setup.zsh" ]]; then
   source "/opt/ros/$ROS_DISTRO/setup.zsh"
@@ -44,10 +46,34 @@ else
   source "$WS/install/setup.bash"
 fi
 
+# --- DDS : écrase un CYCLONEDDS_URI d'un autre workspace (ex. cdr2027 .234) ---
 export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
 export ROS_DOMAIN_ID=0
 export CYCLONEDDS_URI="file://$WS/cyclonedds_wifi_host.xml"
 
+# Aligne NetworkInterface address sur l'IP wifi locale 192.168.23.x
+_host_ip="$(
+  ip -4 -o addr show scope global 2>/dev/null \
+    | awk '/192\.168\.23\./ {print $4; exit}' \
+    | cut -d/ -f1
+)"
+if [[ -n "${_host_ip}" ]]; then
+  _xml="$WS/cyclonedds_wifi_host.xml"
+  _cur="$(sed -n 's/.*NetworkInterface address=\"\([^\"]*\)\".*/\1/p' "$_xml" | head -1)"
+  if [[ -n "${_cur}" && "${_cur}" != "${_host_ip}" ]]; then
+    sed -i "s/NetworkInterface address=\"${_cur}\"/NetworkInterface address=\"${_host_ip}\"/" "$_xml"
+    echo "cyclonedds: NetworkInterface ${_cur} → ${_host_ip}"
+  fi
+else
+  echo "WARN: pas d'IP 192.168.23.x — vérifie le WiFi / cyclonedds_wifi_host.xml" >&2
+fi
+
+_peer="$(sed -n 's/.*Peer address=\"\([^\"]*\)\".*/\1/p' "$WS/cyclonedds_wifi_host.xml" | head -1)"
+_iface="$(sed -n 's/.*NetworkInterface address=\"\([^\"]*\)\".*/\1/p' "$WS/cyclonedds_wifi_host.xml" | head -1)"
+
 echo "lidar_dog ready · ros=$ROS_DISTRO · domain=$ROS_DOMAIN_ID · rmw=$RMW_IMPLEMENTATION"
 echo "  LIDAR_DOG_WS=$LIDAR_DOG_WS"
 echo "  CYCLONEDDS_URI=$CYCLONEDDS_URI"
+echo "  host=${_iface:-?} → robot=${_peer:-?}"
+
+unset _this _resolved _host_ip _xml _cur _peer _iface

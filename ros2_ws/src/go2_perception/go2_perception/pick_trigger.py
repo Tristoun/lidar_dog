@@ -41,6 +41,10 @@ class PickTrigger(Node):
         # Fire dès qu'un track mémorisé est à ≤1 m (base_link)
         self.auto_trigger_dist = float(p("auto_trigger_dist", 1.0).value)
         self.auto_trigger_min_dist = float(p("auto_trigger_min_dist", 0.10).value)
+        # Dès 1ʳᵉ détection : stop robot → confirmer → pick ; sinon reprise patrouille
+        self.stop_to_validate = bool(p("stop_to_validate", True).value)
+        # Aligné robot require_patrol : pas de validate/pick hors patrouille
+        self.require_patrol = bool(p("require_patrol", True).value)
 
         self.tracker = DetectionTracker(
             confirm_sec=self.confirm_sec,
@@ -48,6 +52,8 @@ class PickTrigger(Node):
             min_conf=self.min_conf,
         )
         self._pick_busy = False
+        self._validate_holding = False
+        self._patrol_active = False
         self._sent_track_ids = set()
         self._last_wait_log = 0.0
 
@@ -71,15 +77,18 @@ class PickTrigger(Node):
         self.create_subscription(Bool, "/go2/arm_reset", self.on_arm_reset, 10)
         self.create_timer(0.1, self._poll_status)
         self.create_timer(0.1, self._publish_tracks)
+        self.create_timer(0.1, self._maybe_validate_hold)
         self.create_timer(0.2, self._maybe_auto_trigger)
 
         self.get_logger().info(
             "trigger /go2/pick_sequence → UDP %s:%d · /go2/arm_reset → home · "
-            "confirm≥%.1fs · auto_trigger=%s dist≤%.2fm · memory → /go2/memory_markers"
+            "confirm≥%.1fs · stop_to_validate=%s · auto_trigger=%s dist≤%.2fm · "
+            "memory → /go2/memory_markers"
             % (
                 self.robot_ip,
                 self.robot_port,
                 self.confirm_sec,
+                self.stop_to_validate,
                 self.auto_trigger,
                 self.auto_trigger_dist,
             )
@@ -102,6 +111,15 @@ class PickTrigger(Node):
                 self.status_pub.publish(
                     String(data="validated id=%d %s" % (tr.track_id, tr.label))
                 )
+                # Stop-to-validate : fire dès confirmation (robot déjà à l'arrêt)
+                if (
+                    self.stop_to_validate
+                    and self.auto_trigger
+                    and not self._pick_busy
+                    and (not self.require_patrol or self._patrol_active)
+                    and int(tr.track_id) not in self._sent_track_ids
+                ):
+                    self._fire_pick(tr, reason="validated")
 
     def on_arm_reset(self, msg):
         if not msg.data:
@@ -122,10 +140,18 @@ class PickTrigger(Node):
         return track.x, track.y, math.hypot(track.x, track.y)
 
     def _fire_pick(self, track, reason="manual"):
+        if self.require_patrol and not self._patrol_active:
+            self.get_logger().info(
+                "pick ignoré — patrouille inactive (track=%d)" % track.track_id
+            )
+            self.status_pub.publish(String(data="rejected_no_patrol"))
+            return
         payload = self.tracker.pick_payload(track)
         self._send(payload)
         self._pick_busy = True
-        self._sent_track_ids.add(int(track.track_id))
+        self._validate_holding = False  # pick prend le relais du hold
+        # _sent_track_ids rempli seulement quand le robot accepte (approaching)
+        self._pending_sent_id = int(track.track_id)
         _bx, _by, dist = self._track_base_xy(track)
         self.get_logger().info(
             "pick[%s] track=%d %s frame=%s xyz=(%.2f,%.2f,%.2f) dist=%.2f visible=%s"
@@ -148,8 +174,65 @@ class PickTrigger(Node):
             )
         )
 
+    def _maybe_validate_hold(self):
+        """Stop patrouille dès qu'un candidat apparaît ; release si perdu sans confirm."""
+        if not self.stop_to_validate:
+            return
+        if self.require_patrol and not self._patrol_active:
+            if self._validate_holding:
+                self._send({"type": "validate_release"})
+                self._validate_holding = False
+            return
+        # Vrai pick en cours : ne pas toucher au hold
+        if self._pick_busy:
+            return
+
+        pending_visible = [
+            t
+            for t in self.tracker.tracks.values()
+            if (not t.confirmed) and t.visible and t.streak() > 0.0
+        ]
+        # Inclut les trous FOV courts (coast_unconfirmed) pour ne pas release trop tôt
+        pending_any = [t for t in self.tracker.tracks.values() if not t.confirmed]
+        confirmed_unsent = [
+            t
+            for t in self.tracker.tracks.values()
+            if t.confirmed and int(t.track_id) not in self._sent_track_ids
+        ]
+
+        if pending_visible and not self._validate_holding:
+            self._send({"type": "validate_hold"})
+            self._validate_holding = True
+            best = max(pending_visible, key=lambda t: (t.streak(), t.conf))
+            self.get_logger().info(
+                "validate_hold track=%d %s streak=%.1fs — stop robot"
+                % (best.track_id, best.label, best.streak())
+            )
+            self.status_pub.publish(
+                String(
+                    data="validating id=%d %s streak=%.1f"
+                    % (best.track_id, best.label, best.streak())
+                )
+            )
+            return
+
+        # Confirmés non envoyés : le fire est géré dans on_det / auto_trigger
+        if confirmed_unsent:
+            return
+
+        if self._validate_holding and not pending_any:
+            self._send({"type": "validate_release"})
+            self._validate_holding = False
+            self.get_logger().info("validate_release — reprise patrouille")
+            self.status_pub.publish(String(data="validate_failed"))
+
     def _maybe_auto_trigger(self):
         if not self.auto_trigger or self._pick_busy:
+            return
+        if self.require_patrol and not self._patrol_active:
+            return
+        # Avec stop_to_validate, le pick part à la confirmation (on_det)
+        if self.stop_to_validate and self._validate_holding:
             return
         # Tous les tracks confirmés en mémoire (pas seulement le "best")
         cands = [t for t in self.tracker.tracks.values() if t.confirmed]
@@ -200,6 +283,7 @@ class PickTrigger(Node):
         if not msg.data:
             self._send({"type": "cancel"})
             self._pick_busy = False
+            self._validate_holding = False
             self.get_logger().info("cancel envoyé")
             return
 
@@ -341,6 +425,12 @@ class PickTrigger(Node):
                 except (KeyError, TypeError, ValueError):
                     pass
                 continue
+            if typ == "patrol_active":
+                self._patrol_active = bool(obj.get("active"))
+                self.get_logger().info(
+                    "patrol_active=%s (UDP)" % self._patrol_active
+                )
+                continue
             text = str(obj.get("status") or "")
             if text:
                 self.status_pub.publish(String(data=text))
@@ -354,13 +444,24 @@ class PickTrigger(Node):
                         "sequence_fail",
                         "idle",
                         "canceled",
+                        "validate_failed",
+                        "rejected_",
                     )
                 ):
                     self._pick_busy = False
+                    self._validate_holding = False
+                    self._pending_sent_id = None
                 elif low.startswith(
                     ("approaching", "approach_done", "sequence_start", "busy")
                 ):
                     self._pick_busy = True
+                    self._validate_holding = False
+                    tid = getattr(self, "_pending_sent_id", None)
+                    if tid is not None:
+                        self._sent_track_ids.add(int(tid))
+                        self._pending_sent_id = None
+                elif low.startswith("validating"):
+                    self._validate_holding = True
 
     def destroy_node(self):
         try:

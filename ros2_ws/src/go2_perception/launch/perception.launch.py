@@ -25,6 +25,7 @@ ENABLE_CAM_TF = "true"
 ENABLE_PERCEPTION = "true"
 ENABLE_PICK_TRIGGER = "true"
 ENABLE_OBSTACLES = "true"   # UDP :5012 → /go2/obstacle_* + front_*
+ENABLE_CMD_VEL = "true"     # UDP :5014 → /cmd_vel
 ENABLE_FOXGLOVE = "false"
 # ---------------------------------------------------------------------------
 # IP (à changer si besoin) — aussi dans cyclonedds_wifi_host.xml + robot Jetson
@@ -49,9 +50,9 @@ def _ros2_ws_root():
 
 
 _WS = _ros2_ws_root()
-_CYCLONE = os.environ.get("CYCLONEDDS_URI") or (
-    "file://" + os.path.join(_WS, "cyclonedds_wifi_host.xml")
-)
+# Toujours le XML lidar_dog — ignore un CYCLONEDDS_URI d'un autre projet
+# (ex. cdr2027 wifi_bridge.xml → 192.168.23.234 inexistant ici).
+_CYCLONE = "file://" + os.path.join(_WS, "cyclonedds_wifi_host.xml")
 _VENV = os.path.join(_WS, ".venv_perception")
 _VENV_PY = os.path.join(_VENV, "bin", "python")
 if not os.path.isfile(_VENV_PY):
@@ -67,6 +68,7 @@ def generate_launch_description():
     enable_perception = LaunchConfiguration("enable_perception")
     enable_pick_trigger = LaunchConfiguration("enable_pick_trigger")
     enable_obstacles = LaunchConfiguration("enable_obstacles")
+    enable_cmd_vel = LaunchConfiguration("enable_cmd_vel")
     enable_foxglove = LaunchConfiguration("enable_foxglove")
 
     return LaunchDescription([
@@ -76,6 +78,7 @@ def generate_launch_description():
             "enable_pick_trigger", default_value=ENABLE_PICK_TRIGGER
         ),
         DeclareLaunchArgument("enable_obstacles", default_value=ENABLE_OBSTACLES),
+        DeclareLaunchArgument("enable_cmd_vel", default_value=ENABLE_CMD_VEL),
         DeclareLaunchArgument("enable_foxglove", default_value=ENABLE_FOXGLOVE),
 
         SetEnvironmentVariable("RMW_IMPLEMENTATION", "rmw_cyclonedds_cpp"),
@@ -137,6 +140,9 @@ def generate_launch_description():
                 "min_conf": 0.35,
                 "confirm_sec": 3.0,
                 "coast_sec": 60.0,
+                # Dès détection → stop robot → confirmer → pick (sinon reprise)
+                "stop_to_validate": True,
+                "require_patrol": True,
                 # Mémoire pendant la patrouille → fire auto quand proche
                 "auto_trigger": True,
                 "auto_trigger_dist": 1.0,
@@ -153,6 +159,21 @@ def generate_launch_description():
             parameters=[{
                 "udp_port": 5012,
                 "frame_id": "base_link",
+            }],
+        ),
+        # Feedback robot → /go2/cmd_vel ; teleop /cmd_vel → Jetson :5015
+        Node(
+            condition=IfCondition(enable_cmd_vel),
+            package="go2_perception",
+            executable="cmd_vel_udp",
+            name="go2_cmd_vel_udp",
+            output="screen",
+            parameters=[{
+                "udp_port": 5014,
+                "cmd_vel_topic": "/go2/cmd_vel",
+                "robot_ip": ROBOT_IP,
+                "teleop_udp_port": 5015,
+                "forward_teleop": True,
             }],
         ),
         Node(

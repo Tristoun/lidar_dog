@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
 """UDP obstacles from Jetson (Foxy) → ROS topics on host (localhost / Foxglove).
 
-Listens :5012 JSON {type:obstacles, ...} and republishes:
-  /go2/obstacles
-  /go2/obstacle_markers
-  /go2/front_blocked
-  /go2/front_clearance
-  /go2/front_corridor_markers
+Listens :5012 JSON and republishes:
+  type=obstacles → /go2/obstacles, /go2/obstacle_markers, front_*
+  type=lidar_pick → /go2/lidar_pick_markers (+ pose)
 """
 from __future__ import annotations
 
@@ -16,7 +13,7 @@ import threading
 
 import rclpy
 from rclpy.node import Node
-from geometry_msgs.msg import Pose, PoseArray
+from geometry_msgs.msg import Pose, PoseArray, PoseStamped
 from std_msgs.msg import Bool, Float32, Header
 from visualization_msgs.msg import Marker, MarkerArray
 
@@ -32,13 +29,19 @@ class ObstaclesUdp(Node):
         self.pub_markers = self.create_publisher(MarkerArray, "/go2/obstacle_markers", 10)
         self.pub_blocked = self.create_publisher(Bool, "/go2/front_blocked", 10)
         self.pub_clear = self.create_publisher(Float32, "/go2/front_clearance", 10)
+        self.pub_pick_pose = self.create_publisher(
+            PoseStamped, "/go2/lidar_pick_target", 10
+        )
+        self.pub_pick_markers = self.create_publisher(
+            MarkerArray, "/go2/lidar_pick_markers", 10
+        )
 
         self._stop = False
         self._thread = threading.Thread(target=self._udp_loop, name="obstacles_udp")
         self._thread.daemon = True
         self._thread.start()
         self.get_logger().info(
-            "écoute UDP obstacles 0.0.0.0:%d → /go2/obstacle_* + front_*"
+            "écoute UDP :%d → obstacles + lidar_pick markers"
             % self.listen_port
         )
 
@@ -66,13 +69,119 @@ class ObstaclesUdp(Node):
                 msg = json.loads(data.decode("utf-8"))
             except (UnicodeDecodeError, ValueError):
                 continue
-            if msg.get("type") != "obstacles":
-                continue
-            self._publish(msg)
+            typ = str(msg.get("type") or "")
+            if typ == "obstacles":
+                self._publish(msg)
+            elif typ in ("lidar_pick", "pick_cluster"):
+                self._publish_pick(msg)
         try:
             sock.close()
         except OSError:
             pass
+
+    def _publish_pick(self, msg: dict):
+        frame = str(msg.get("frame_id") or self.frame_default)
+        header = Header()
+        header.stamp.sec = int(msg.get("stamp_sec", 0))
+        header.stamp.nanosec = int(msg.get("stamp_nanosec", 0))
+        if header.stamp.sec == 0 and header.stamp.nanosec == 0:
+            header.stamp = self.get_clock().now().to_msg()
+        header.frame_id = frame
+
+        marr = MarkerArray()
+        clear = Marker()
+        clear.header = header
+        clear.ns = "go2_lidar_pick"
+        clear.id = 0
+        clear.action = Marker.DELETEALL
+        marr.markers.append(clear)
+
+        # Prior caméra (jaune) si présent
+        if "prior_x" in msg and "prior_y" in msg:
+            px = float(msg["prior_x"])
+            py = float(msg["prior_y"])
+            prior = Marker()
+            prior.header = header
+            prior.ns = "go2_lidar_pick"
+            prior.id = 10
+            prior.type = Marker.SPHERE
+            prior.action = Marker.ADD
+            prior.pose.position.x = px
+            prior.pose.position.y = py
+            prior.pose.position.z = 0.12
+            prior.pose.orientation.w = 1.0
+            prior.scale.x = prior.scale.y = prior.scale.z = 0.12
+            prior.color.r, prior.color.g, prior.color.b, prior.color.a = (
+                1.0,
+                0.9,
+                0.1,
+                0.7,
+            )
+            prior.lifetime.sec = 8
+            marr.markers.append(prior)
+
+        found = bool(msg.get("found", False))
+        if found:
+            x = float(msg.get("x", 0.0))
+            y = float(msg.get("y", 0.0))
+            z = float(msg.get("z", 0.0))
+            n = int(msg.get("n", 0))
+
+            ps = PoseStamped()
+            ps.header = header
+            ps.pose.position.x = x
+            ps.pose.position.y = y
+            ps.pose.position.z = z
+            ps.pose.orientation.w = 1.0
+            self.pub_pick_pose.publish(ps)
+
+            sphere = Marker()
+            sphere.header = header
+            sphere.ns = "go2_lidar_pick"
+            sphere.id = 1
+            sphere.type = Marker.SPHERE
+            sphere.action = Marker.ADD
+            sphere.pose.position.x = x
+            sphere.pose.position.y = y
+            sphere.pose.position.z = max(0.05, z)
+            sphere.pose.orientation.w = 1.0
+            sphere.scale.x = sphere.scale.y = sphere.scale.z = 0.16
+            sphere.color.r, sphere.color.g, sphere.color.b, sphere.color.a = (
+                0.05,
+                0.95,
+                1.0,
+                0.95,
+            )
+            sphere.lifetime.sec = 8
+            marr.markers.append(sphere)
+
+            text = Marker()
+            text.header = header
+            text.ns = "go2_lidar_pick"
+            text.id = 2
+            text.type = Marker.TEXT_VIEW_FACING
+            text.action = Marker.ADD
+            text.pose.position.x = x
+            text.pose.position.y = y
+            text.pose.position.z = max(0.05, z) + 0.14
+            text.pose.orientation.w = 1.0
+            text.scale.z = 0.08
+            text.color.r = text.color.g = text.color.b = 1.0
+            text.color.a = 1.0
+            text.text = "lidar pick n=%d" % n
+            text.lifetime.sec = 8
+            marr.markers.append(text)
+
+        self.pub_pick_markers.publish(marr)
+        self.get_logger().info(
+            "lidar_pick found=%s" % found
+            + (
+                " xyz=(%.2f,%.2f,%.2f)"
+                % (float(msg.get("x", 0)), float(msg.get("y", 0)), float(msg.get("z", 0)))
+                if found
+                else ""
+            )
+        )
 
     def _publish(self, msg: dict):
         frame = str(msg.get("frame_id") or self.frame_default)
