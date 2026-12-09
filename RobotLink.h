@@ -11,6 +11,7 @@
 //  {"type":"odom","dx":..,"dy":..,"dtheta":..}
 //  {"type":"odom_pose","x":..,"y":..,"theta":..}
 //  {"type":"reset","x":..,"y":..,"theta":..}
+//  {"type":"cmd_vel","vx":..,"vy":..,"vz":..}
 //
 // Port 5012 (startObstacles) — Jetson go2_obstacles:
 //  {"type":"obstacles","obstacles":[{"x":..,"y":..},...], "front_blocked":bool, ...}
@@ -34,6 +35,7 @@ public:
     quint64 scanCount() const { return m_scanCount; }
     quint64 odomCount() const { return m_odomCount; }
     quint64 obstacleCount() const { return m_obstacleCount; }
+    quint64 cmdVelCount() const { return m_cmdVelCount; }
     quint64 badCount() const { return m_badCount; }
 
 signals:
@@ -41,6 +43,7 @@ signals:
     void odometryReceived(double dx, double dy, double dtheta);
     void odomPoseReceived(double x, double y, double theta);  // relative to first sample
     void poseReset(double x, double y, double theta);
+    void cmdVelReceived(double vx, double vy, double vz);
     void obstaclesReceived(const ObstacleSnapshot &snap);
 
 private slots:
@@ -56,5 +59,6 @@ private:
     quint64 m_scanCount = 0;
     quint64 m_odomCount = 0;
     quint64 m_obstacleCount = 0;
+    quint64 m_cmdVelCount = 0;
     quint64 m_badCount = 0;
 };

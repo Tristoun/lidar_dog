@@ -143,6 +143,11 @@ void RobotLink::handleDatagram(const QByteArray &data)
         emit poseReset(o.value("x").toDouble(0.0),
                        o.value("y").toDouble(0.0),
                        o.value("theta").toDouble(0.0));
+    } else if (type == "cmd_vel") {
+        ++m_cmdVelCount;
+        emit cmdVelReceived(o.value("vx").toDouble(0.0),
+                            o.value("vy").toDouble(0.0),
+                            o.value("vz").toDouble(0.0));
     } else {
         ++m_badCount;
     }
