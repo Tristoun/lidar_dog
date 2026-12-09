@@ -137,6 +137,8 @@ def generate_launch_description():
                 "robot_ip": ROBOT_IP,
                 "robot_udp_port": 5010,
                 "status_udp_port": 5011,
+                "gui_ip": "127.0.0.1",
+                "gui_udp_port": 5013,
                 "min_conf": 0.35,
                 "confirm_sec": 3.0,
                 "coast_sec": 60.0,

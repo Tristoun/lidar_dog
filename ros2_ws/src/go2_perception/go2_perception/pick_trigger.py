@@ -29,6 +29,9 @@ class PickTrigger(Node):
         self.robot_ip = str(p("robot_ip", "192.168.23.251").value)
         self.robot_port = int(p("robot_udp_port", 5010).value)
         self.status_port = int(p("status_udp_port", 5011).value)
+        # Miroir tracks → lidar_viewer Qt (:5013, même socket obstacles UI)
+        self.gui_ip = str(p("gui_ip", "127.0.0.1").value)
+        self.gui_port = int(p("gui_udp_port", 5013).value)
         self.min_conf = float(p("min_conf", 0.35).value)
         self.confirm_sec = float(p("confirm_sec", 3.0).value)
         self.coast_sec = float(p("coast_sec", 60.0).value)
@@ -79,6 +82,8 @@ class PickTrigger(Node):
         self.create_timer(0.1, self._publish_tracks)
         self.create_timer(0.1, self._maybe_validate_hold)
         self.create_timer(0.2, self._maybe_auto_trigger)
+        self.create_timer(0.2, self._send_gui_state)
+        self._last_robot_status = ""
 
         self.get_logger().info(
             "trigger /go2/pick_sequence → UDP %s:%d · /go2/arm_reset → home · "
@@ -389,8 +394,71 @@ class PickTrigger(Node):
 
         return arr
 
+    def _tracks_for_gui(self):
+        """Tracks avec bx/by en base_link pour le viewer Qt."""
+        out = []
+        for tr in self.tracker.tracks.values():
+            bx, by, _dist = self._track_base_xy(tr)
+            out.append(
+                {
+                    "track_id": int(tr.track_id),
+                    "label": tr.label,
+                    "conf": float(tr.conf),
+                    "bx": float(bx),
+                    "by": float(by),
+                    "x": float(bx),
+                    "y": float(by),
+                    "z": float(tr.z),
+                    "confirmed": bool(tr.confirmed),
+                    "visible": bool(tr.visible),
+                    "streak_sec": round(tr.streak(), 2),
+                    "age_sec": round(tr.age(), 2),
+                }
+            )
+        return out
+
+    def _send_gui_tracks(self, tracks):
+        if not self.gui_ip or self.gui_port <= 0:
+            return
+        payload = {
+            "type": "tracks",
+            "tracks": tracks,
+            "has_odom": self.tracker.robot_pose is not None,
+        }
+        try:
+            raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+            self._sock.sendto(raw, (self.gui_ip, self.gui_port))
+        except OSError:
+            pass
+
+    def _send_gui_state(self):
+        """État robot → lidar_viewer (Connected / Patrouille / Pick up)."""
+        if not self.gui_ip or self.gui_port <= 0:
+            return
+        pick = bool(self._pick_busy or self._validate_holding)
+        if pick:
+            mode = "pick"
+        elif self._patrol_active:
+            mode = "patrol"
+        else:
+            mode = "idle"
+        payload = {
+            "type": "robot_state",
+            "patrol": bool(self._patrol_active),
+            "pick": bool(self._pick_busy),
+            "validating": bool(self._validate_holding),
+            "mode": mode,
+            "detail": self._last_robot_status or mode,
+        }
+        try:
+            raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+            self._sock.sendto(raw, (self.gui_ip, self.gui_port))
+        except OSError:
+            pass
+
     def _publish_tracks(self):
         tracks = self.tracker.to_json_list()
+        gui_tracks = self._tracks_for_gui()
         self.tracks_pub.publish(
             String(
                 data=json.dumps(
@@ -403,6 +471,7 @@ class PickTrigger(Node):
             )
         )
         self.memory_marker_pub.publish(self._make_memory_markers())
+        self._send_gui_tracks(gui_tracks)
 
     def _poll_status(self):
         if self._status_sock is None:
@@ -433,6 +502,7 @@ class PickTrigger(Node):
                 continue
             text = str(obj.get("status") or "")
             if text:
+                self._last_robot_status = text
                 self.status_pub.publish(String(data=text))
                 self.get_logger().info("[robot] %s" % text)
                 low = text.lower()
