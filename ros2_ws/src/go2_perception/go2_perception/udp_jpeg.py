@@ -6,6 +6,7 @@ MAGIC_COLOR = b"G2JP"
 MAGIC_DEPTH = b"G2DP"
 MAGIC_DEPTH_RAW = b"G2DZ"
 MAGIC_INTRINSICS = b"G2IN"
+MAGIC_DETS = b"G2DT"  # edge YOLO detections JSON (chunked like JPEG)
 HEADER_FMT = "<4sIHHHH"
 HEADER_SIZE = struct.calcsize(HEADER_FMT)
 INTRINSICS_FMT = "<4sffffHH"
@@ -68,9 +69,12 @@ def unpack_intrinsics(datagram):
 
 
 class JpegReassembler(object):
-    def __init__(self, magic=MAGIC_COLOR, stale_sec=1.0):
+    def __init__(self, magic=MAGIC_COLOR, stale_sec=0.35, max_inflight=1):
+        # max_inflight=1: abandon older incomplete frames as soon as a newer
+        # seq starts — cuts display/YOLO lag under WiFi reordering/loss.
         self.magic = magic
         self.stale_sec = stale_sec
+        self.max_inflight = max(1, int(max_inflight))
         self._buf = {}  # type: Dict[int, dict]
 
     def push(self, datagram, now):
@@ -97,17 +101,36 @@ class JpegReassembler(object):
         slot["count"] = count
         slot["w"] = width
         slot["h"] = height
-        self._drop_stale(now)
+        # Never drop the seq we are filling — stale drop used to KeyError here.
+        self._drop_stale(now, keep_seq=seq)
+        self._trim_inflight(keep_seq=seq)
         if len(slot["parts"]) >= slot["count"]:
             pieces = [slot["parts"].get(i) for i in range(slot["count"])]
             if any(p is None for p in pieces):
                 return None
             blob = b"".join(pieces)
-            del self._buf[seq]
+            self._buf.pop(seq, None)
             return seq, width, height, blob
         return None
 
-    def _drop_stale(self, now):
-        dead = [s for s, v in self._buf.items() if now - v["t0"] > self.stale_sec]
+    def _drop_stale(self, now, keep_seq=None):
+        dead = [
+            s
+            for s, v in self._buf.items()
+            if s != keep_seq and now - v["t0"] > self.stale_sec
+        ]
         for s in dead:
-            del self._buf[s]
+            self._buf.pop(s, None)
+
+    def _trim_inflight(self, keep_seq=None):
+        """Keep only the newest incomplete frames — reduces lag under loss."""
+        if len(self._buf) <= self.max_inflight:
+            return
+        # Prefer higher seq (wrap-aware enough for short windows).
+        ordered = sorted(self._buf.keys(), reverse=True)
+        keep = set(ordered[: self.max_inflight])
+        if keep_seq is not None:
+            keep.add(keep_seq)
+        for s in list(self._buf.keys()):
+            if s not in keep:
+                self._buf.pop(s, None)

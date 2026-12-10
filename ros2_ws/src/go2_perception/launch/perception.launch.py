@@ -29,7 +29,7 @@ ENABLE_CMD_VEL = "true"     # UDP :5014 → /cmd_vel
 ENABLE_FOXGLOVE = "false"
 # ---------------------------------------------------------------------------
 # IP (à changer si besoin) — aussi dans cyclonedds_wifi_host.xml + robot Jetson
-ROBOT_IP = "192.168.23.251"
+ROBOT_IP = "10.31.59.107"
 # ---------------------------------------------------------------------------
 
 
@@ -113,12 +113,15 @@ def generate_launch_description():
                 "udp_port": 5007,
                 "depth_udp_port": 5008,
                 "depth_raw_port": 5009,
-                "enable_depth": True,
-                "enable_raw_depth": True,
-                "enable_yolo": True,
+                "dets_udp_port": 5016,
+                "enable_depth": False,
+                "enable_raw_depth": False,
+                # Jetson YOLO@960 → G2DT JSON; PC republish only
+                "edge_mode": True,
+                "enable_yolo": False,
                 "model_path": model,
                 "imgsz": 960,
-                "conf": 0.6,
+                "conf": 0.25,
                 "publish_annotated": True,
                 "min_depth": 0.25, # both cams (color and depth) dont see before ~50cm in real life
                 "max_depth": 8.0,
@@ -139,7 +142,13 @@ def generate_launch_description():
                 "status_udp_port": 5011,
                 "gui_ip": "127.0.0.1",
                 "gui_udp_port": 5013,
-                "min_conf": 0.35,
+                # Repo root (parent of ros2_ws) — visible pour le GUI lidar_viewer
+                "collections_csv": os.path.join(
+                    os.path.dirname(_WS), "collections.csv"
+                ),
+                "geo_origin_lat": 48.8566,
+                "geo_origin_lon": 2.3522,
+                "min_conf": 0.25,
                 "confirm_sec": 3.0,
                 "coast_sec": 60.0,
                 # Dès détection → stop robot → confirmer → pick (sinon reprise)

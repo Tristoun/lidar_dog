@@ -30,6 +30,7 @@ from go2_perception.udp_jpeg import (
     MAGIC_COLOR,
     MAGIC_DEPTH,
     MAGIC_DEPTH_RAW,
+    MAGIC_DETS,
     JpegReassembler,
     unpack_intrinsics,
 )
@@ -42,12 +43,17 @@ class PerceptionNode(Node):
         self.listen_port = int(p("udp_port", 5007).value)
         self.depth_port = int(p("depth_udp_port", 5008).value)
         self.depth_raw_port = int(p("depth_raw_port", 5009).value)
-        self.enable_depth = bool(p("enable_depth", True).value)
-        self.enable_raw_depth = bool(p("enable_raw_depth", True).value)
-        self.enable_yolo = bool(p("enable_yolo", True).value)
+        self.dets_udp_port = int(p("dets_udp_port", 5016).value)
+        self.enable_depth = bool(p("enable_depth", False).value)
+        self.enable_raw_depth = bool(p("enable_raw_depth", False).value)
+        # Edge mode: Jetson runs YOLO@960 and sends G2DT JSON; PC only republishes.
+        self.edge_mode = bool(p("edge_mode", True).value)
+        self.enable_yolo = bool(p("enable_yolo", not self.edge_mode).value)
+        if self.edge_mode:
+            self.enable_yolo = False
         self.model_path = str(p("model_path", "yolov8n.pt").value)
-        self.imgsz = int(p("imgsz", 640).value)
-        self.conf = float(p("conf", 0.5).value)
+        self.imgsz = int(p("imgsz", 960).value)
+        self.conf = float(p("conf", 0.25).value)
         self.publish_annotated = bool(p("publish_annotated", True).value)
         self.min_depth = float(p("min_depth", 0.15).value)
         self.max_depth = float(p("max_depth", 8.0).value)
@@ -82,15 +88,26 @@ class PerceptionNode(Node):
         self._reasm = JpegReassembler(magic=MAGIC_COLOR)
         self._reasm_depth = JpegReassembler(magic=MAGIC_DEPTH)
         self._reasm_raw = JpegReassembler(magic=MAGIC_DEPTH_RAW)
+        self._reasm_dets = JpegReassembler(magic=MAGIC_DETS)
         self._lock = threading.Lock()
-        self._latest = None  # (seq, w, h, jpeg_bytes)
-        self._latest_depth = None
+        # Image path (latency-critical): publish ASAP, never wait on YOLO.
+        self._pub_color = None  # (seq, w, h, jpeg_bytes)
+        self._pub_depth = None
+        self._yolo_frame = None  # latest for worker (may drop)
+        self._yolo_event = threading.Event()
         self._latest_raw = None  # (seq, w, h, z16 ndarray)
+        self._edge_payload = None  # latest edge JSON dict
         self._intrinsics = None
         self._stop = False
         self._sock = None
         self._sock_depth = None
         self._sock_raw = None
+        self._sock_dets = None
+        self._n_frames = 0
+        self._n_pub = 0
+        self._n_decode_fail = 0
+        self._n_det_frames = 0
+        self._last_stats = time.monotonic()
 
         self._thread = threading.Thread(target=self._udp_loop, name="jpeg_udp")
         self._thread.daemon = True
@@ -107,6 +124,12 @@ class PerceptionNode(Node):
             )
             self._thread_r.daemon = True
             self._thread_r.start()
+        if self.edge_mode:
+            self._thread_e = threading.Thread(
+                target=self._udp_dets_loop, name="dets_udp"
+            )
+            self._thread_e.daemon = True
+            self._thread_e.start()
 
         self._cv2 = None
         self._np = None
@@ -120,16 +143,29 @@ class PerceptionNode(Node):
             self.get_logger().error("numpy indisponible: %s" % exc)
         if self.enable_yolo:
             self._init_yolo()
+            self._yolo_thread = threading.Thread(
+                target=self._yolo_loop, name="yolo_worker"
+            )
+            self._yolo_thread.daemon = True
+            self._yolo_thread.start()
 
-        self.create_timer(0.05, self.tick)
+        # Fast publish only — YOLO runs on its own thread (or edge UDP).
+        self.create_timer(0.01, self._pub_tick)
         depth_txt = ""
         if self.enable_depth:
             depth_txt += " · depth colormap :%d" % self.depth_port
         if self.enable_raw_depth:
             depth_txt += " · depth raw :%d" % self.depth_raw_port
+        if self.edge_mode:
+            depth_txt += " · edge dets :%d" % self.dets_udp_port
         self.get_logger().info(
-            "écoute UDP :%d → /go2/camera/image/compressed%s · yolo=%s"
-            % (self.listen_port, depth_txt, bool(self._model))
+            "écoute UDP :%d → /go2/camera/image/compressed%s · yolo=%s edge=%s"
+            % (
+                self.listen_port,
+                depth_txt,
+                bool(self._model),
+                self.edge_mode,
+            )
         )
 
     def _init_yolo(self):
@@ -155,6 +191,7 @@ class PerceptionNode(Node):
                 imgsz=self.imgsz,
                 device=self._device,
                 conf=self.conf,
+                visualize=False,
                 verbose=False,
             )
             self.get_logger().info(
@@ -166,11 +203,12 @@ class PerceptionNode(Node):
             self._model = None
             self.enable_yolo = False
 
-    def _bind_udp(self, port, label):
+    def _bind_udp(self, port, label, rcvbuf=(256 << 10)):
+        # Small RCVBUF drops stale packets in-kernel → lower display lag.
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 << 20)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, int(rcvbuf))
         except OSError:
             pass
         try:
@@ -179,9 +217,32 @@ class PerceptionNode(Node):
             self.get_logger().error("bind UDP :%d (%s): %s" % (port, label, exc))
             sock.close()
             return None
-        sock.settimeout(0.5)
+        sock.settimeout(0.2)
         self.get_logger().info("UDP %s bind 0.0.0.0:%d" % (label, port))
         return sock
+
+    def _drain_recv(self, sock, on_datagram):
+        """Recv until empty; on_datagram returns completed frame or None."""
+        latest = None
+        sock.setblocking(False)
+        try:
+            while True:
+                try:
+                    data, _addr = sock.recvfrom(2048)
+                except (BlockingIOError, InterruptedError):
+                    break
+                except OSError:
+                    break
+                got = on_datagram(data)
+                if got is not None:
+                    latest = got
+        finally:
+            sock.setblocking(True)
+            try:
+                sock.settimeout(0.2)
+            except OSError:
+                pass
+        return latest
 
     def _maybe_intrinsics(self, data):
         intr = unpack_intrinsics(data)
@@ -192,10 +253,16 @@ class PerceptionNode(Node):
         return True
 
     def _udp_loop(self):
-        sock = self._bind_udp(self.listen_port, "color")
+        sock = self._bind_udp(self.listen_port, "color", rcvbuf=(256 << 10))
         if sock is None:
             return
         self._sock = sock
+
+        def on_datagram(data):
+            if self._maybe_intrinsics(data):
+                return None
+            return self._reasm.push(data, time.monotonic())
+
         while not self._stop:
             try:
                 data, _addr = sock.recvfrom(2048)
@@ -203,24 +270,30 @@ class PerceptionNode(Node):
                 continue
             except OSError:
                 break
-            if self._maybe_intrinsics(data):
+            latest = on_datagram(data)
+            drained = self._drain_recv(sock, on_datagram)
+            if drained is not None:
+                latest = drained
+            if latest is None:
                 continue
-            got = self._reasm.push(data, time.monotonic())
-            if got is None:
-                continue
-            seq, w, h, jpeg = got
             with self._lock:
-                self._latest = (seq, w, h, jpeg)
+                self._pub_color = latest
+                self._yolo_frame = latest
+            self._yolo_event.set()
         try:
             sock.close()
         except OSError:
             pass
 
     def _udp_depth_loop(self):
-        sock = self._bind_udp(self.depth_port, "depth")
+        sock = self._bind_udp(self.depth_port, "depth", rcvbuf=(256 << 10))
         if sock is None:
             return
         self._sock_depth = sock
+
+        def on_datagram(data):
+            return self._reasm_depth.push(data, time.monotonic())
+
         while not self._stop:
             try:
                 data, _addr = sock.recvfrom(2048)
@@ -228,19 +301,22 @@ class PerceptionNode(Node):
                 continue
             except OSError:
                 break
-            got = self._reasm_depth.push(data, time.monotonic())
-            if got is None:
+            latest = on_datagram(data)
+            drained = self._drain_recv(sock, on_datagram)
+            if drained is not None:
+                latest = drained
+            if latest is None:
                 continue
-            seq, w, h, jpeg = got
             with self._lock:
-                self._latest_depth = (seq, w, h, jpeg)
+                self._pub_depth = latest
         try:
             sock.close()
         except OSError:
             pass
 
     def _udp_raw_loop(self):
-        sock = self._bind_udp(self.depth_raw_port, "depth_raw")
+        # Larger buf ok — depth is throttled on robot; not on the live view path.
+        sock = self._bind_udp(self.depth_raw_port, "depth_raw", rcvbuf=(1 << 20))
         if sock is None:
             return
         self._sock_raw = sock
@@ -274,6 +350,42 @@ class PerceptionNode(Node):
             depth = self._np.frombuffer(raw, dtype=self._np.uint16).reshape((h, w))
             with self._lock:
                 self._latest_raw = (seq, w, h, depth.copy())
+        try:
+            sock.close()
+        except OSError:
+            pass
+
+    def _udp_dets_loop(self):
+        sock = self._bind_udp(self.dets_udp_port, "edge_dets", rcvbuf=(512 << 10))
+        if sock is None:
+            return
+        self._sock_dets = sock
+
+        def on_datagram(data):
+            if self._maybe_intrinsics(data):
+                return None
+            return self._reasm_dets.push(data, time.monotonic())
+
+        while not self._stop:
+            try:
+                data, _addr = sock.recvfrom(2048)
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            latest = on_datagram(data)
+            drained = self._drain_recv(sock, on_datagram)
+            if drained is not None:
+                latest = drained
+            if latest is None:
+                continue
+            _seq, _w, _h, blob = latest
+            try:
+                payload = json.loads(blob.decode("utf-8"))
+            except (ValueError, UnicodeDecodeError):
+                continue
+            with self._lock:
+                self._edge_payload = payload
         try:
             sock.close()
         except OSError:
@@ -374,18 +486,85 @@ class PerceptionNode(Node):
             arr.markers.append(text)
         return arr
 
-    def tick(self):
+    def _maybe_log_stats(self):
+        now = time.monotonic()
+        if now - self._last_stats < 5.0:
+            return
+        self.get_logger().info(
+            "cam stats 5s: pub=%d yolo_frames=%d decode_fail=%d with_det=%d"
+            % (self._n_pub, self._n_frames, self._n_decode_fail, self._n_det_frames)
+        )
+        self._n_pub = 0
+        self._n_frames = 0
+        self._n_decode_fail = 0
+        self._n_det_frames = 0
+        self._last_stats = now
+
+    def _publish_edge_dets(self, payload, stamp):
+        dets = payload.get("detections") or []
+        if dets:
+            self._n_det_frames += 1
+        self._n_frames += 1
+        # Keep schema compatible with pick_trigger tracker.
+        out = {
+            "seq": payload.get("seq"),
+            "width": payload.get("width"),
+            "height": payload.get("height"),
+            "frame_id": payload.get("frame_id", self.frame_id),
+            "has_depth": payload.get("has_depth", False),
+            "has_intrinsics": payload.get("has_intrinsics", False),
+            "detections": dets,
+            "edge": True,
+            "infer_ms": payload.get("infer_ms"),
+            "device": payload.get("device"),
+        }
+        self.det_pub.publish(String(data=json.dumps(out, separators=(",", ":"))))
+
+        det_array = Detection3DArray()
+        det_array.header.stamp = stamp
+        det_array.header.frame_id = self.frame_id
+        dets_xyz = []
+        for d in dets:
+            pos = d.get("position")
+            if not pos:
+                continue
+            point = Point(
+                x=float(pos["x"]), y=float(pos["y"]), z=float(pos["z"])
+            )
+            label = d.get("label", "?")
+            conf = float(d.get("conf", 0.0))
+            det = Detection3D()
+            det.header = det_array.header
+            hyp = ObjectHypothesisWithPose()
+            hyp.hypothesis.class_id = label
+            hyp.hypothesis.score = conf
+            hyp.pose.pose.position = point
+            hyp.pose.pose.orientation = Quaternion(x=0.0, y=0.0, z=0.0, w=1.0)
+            det.results.append(hyp)
+            bbox = BoundingBox3D()
+            bbox.center.position = point
+            bbox.center.orientation = Quaternion(x=0.0, y=0.0, z=0.0, w=1.0)
+            bbox.size.x = 0.15
+            bbox.size.y = 0.15
+            bbox.size.z = 0.15
+            det.bbox = bbox
+            det_array.detections.append(det)
+            dets_xyz.append({"label": label, "conf": conf, "position": point})
+        self.det3d_pub.publish(det_array)
+        self.marker_pub.publish(self._make_markers(stamp, dets_xyz))
+
+    def _pub_tick(self):
+        """Publish latest preview JPEG + edge dets — never runs YOLO here."""
         with self._lock:
-            latest = self._latest
-            self._latest = None
-            latest_d = self._latest_depth
-            self._latest_depth = None
-            latest_raw = self._latest_raw
-            # keep last raw for a few frames (YOLO may lag one tick)
+            latest = self._pub_color
+            self._pub_color = None
+            latest_d = self._pub_depth
+            self._pub_depth = None
+            edge = self._edge_payload
+            self._edge_payload = None
             intr = self._intrinsics
 
         stamp = self.get_clock().now().to_msg()
-
         if intr is not None:
             self._publish_camera_info(stamp, intr)
 
@@ -398,28 +577,52 @@ class PerceptionNode(Node):
             dmsg.data = djpeg
             self.depth_pub.publish(dmsg)
 
-        if latest is None:
-            return
+        if edge is not None:
+            self._publish_edge_dets(edge, stamp)
+
+        if latest is not None:
+            _seq, _w, _h, jpeg = latest
+            msg = CompressedImage()
+            msg.header.stamp = stamp
+            msg.header.frame_id = self.frame_id
+            msg.format = "jpeg"
+            msg.data = jpeg
+            self.img_pub.publish(msg)
+            if self.ann_pub is not None and self.edge_mode:
+                # Preview from Jetson is already annotated when edge_vision sends it.
+                amsg = CompressedImage()
+                amsg.header = msg.header
+                amsg.format = "jpeg"
+                amsg.data = jpeg
+                self.ann_pub.publish(amsg)
+            self._n_pub += 1
+
+        self._maybe_log_stats()
+
+    def _yolo_loop(self):
+        while not self._stop:
+            self._yolo_event.wait(timeout=0.5)
+            self._yolo_event.clear()
+            if self._stop or not self._model or self._cv2 is None:
+                continue
+            with self._lock:
+                latest = self._yolo_frame
+                self._yolo_frame = None
+                latest_raw = self._latest_raw
+                intr = self._intrinsics
+            if latest is None:
+                continue
+            self._run_yolo(latest, latest_raw, intr)
+
+    def _run_yolo(self, latest, latest_raw, intr):
         seq, w, h, jpeg = latest
-
-        msg = CompressedImage()
-        msg.header.stamp = stamp
-        msg.header.frame_id = self.frame_id
-        msg.format = "jpeg"
-        msg.data = jpeg
-        self.img_pub.publish(msg)
-
-        if not self._model or self._cv2 is None:
-            return
-
-        import numpy as np
-
-        if self._np is None:
-            self._np = np
-
-        arr = np.frombuffer(jpeg, dtype=np.uint8)
+        stamp = self.get_clock().now().to_msg()
+        self._n_frames += 1
+        arr = self._np.frombuffer(jpeg, dtype=self._np.uint8)
         bgr = self._cv2.imdecode(arr, self._cv2.IMREAD_COLOR)
         if bgr is None:
+            self._n_decode_fail += 1
+            self._maybe_log_stats()
             return
 
         results = self._model.predict(
@@ -427,6 +630,7 @@ class PerceptionNode(Node):
             imgsz=self.imgsz,
             device=self._device,
             conf=self.conf,
+            visualize=False,
             verbose=False,
         )
         dets = []
@@ -456,7 +660,18 @@ class PerceptionNode(Node):
                     }
 
                     if depth_img is not None and intr is not None:
-                        z = self.get_robust_depth(depth_img, x1, y1, x2, y2)
+                        hc, wc = bgr.shape[0], bgr.shape[1]
+                        hd, wd = depth_img.shape[0], depth_img.shape[1]
+                        if hd != hc or wd != wc:
+                            sx = float(wd) / float(wc)
+                            sy = float(hd) / float(hc)
+                            dx1 = int(x1 * sx)
+                            dy1 = int(y1 * sy)
+                            dx2 = int(x2 * sx)
+                            dy2 = int(y2 * sy)
+                        else:
+                            dx1, dy1, dx2, dy2 = x1, y1, x2, y2
+                        z = self.get_robust_depth(depth_img, dx1, dy1, dx2, dy2)
                         if z is not None:
                             u = 0.5 * (x1 + x2)
                             v = 0.5 * (y1 + y2)
@@ -493,10 +708,15 @@ class PerceptionNode(Node):
                             )
 
                     dets.append(entry)
-            try:
-                annotated = r0.plot()
-            except Exception:
-                annotated = bgr
+            if self.ann_pub is not None:
+                try:
+                    annotated = r0.plot()
+                except Exception:
+                    annotated = bgr
+
+        if dets:
+            self._n_det_frames += 1
+        self._maybe_log_stats()
 
         self.det_pub.publish(
             String(
@@ -519,18 +739,20 @@ class PerceptionNode(Node):
 
         if self.ann_pub is not None:
             ok, enc = self._cv2.imencode(
-                ".jpg", annotated, [int(self._cv2.IMWRITE_JPEG_QUALITY), 70]
+                ".jpg", annotated, [int(self._cv2.IMWRITE_JPEG_QUALITY), 50]
             )
             if ok:
                 amsg = CompressedImage()
-                amsg.header = msg.header
+                amsg.header.stamp = stamp
+                amsg.header.frame_id = self.frame_id
                 amsg.format = "jpeg"
                 amsg.data = enc.tobytes()
                 self.ann_pub.publish(amsg)
 
     def destroy_node(self):
         self._stop = True
-        for sock in (self._sock, self._sock_depth, self._sock_raw):
+        self._yolo_event.set()
+        for sock in (self._sock, self._sock_depth, self._sock_raw, self._sock_dets):
             if sock is not None:
                 try:
                     sock.close()

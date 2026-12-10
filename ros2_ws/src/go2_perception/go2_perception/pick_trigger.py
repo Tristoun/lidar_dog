@@ -7,6 +7,7 @@
 """
 import json
 import math
+import os
 import socket
 import time
 
@@ -15,8 +16,10 @@ from rclpy.node import Node
 from std_msgs.msg import Bool, String
 from visualization_msgs.msg import Marker, MarkerArray
 
+from go2_perception.collection_logger import CollectionLogger
 from go2_perception.detection_tracker import (
     DetectionTracker,
+    base_to_odom,
     odom_to_base,
     optical_to_base,
 )
@@ -26,7 +29,7 @@ class PickTrigger(Node):
     def __init__(self):
         super().__init__("go2_pick_trigger")
         p = self.declare_parameter
-        self.robot_ip = str(p("robot_ip", "192.168.23.251").value)
+        self.robot_ip = str(p("robot_ip", "10.31.59.107").value)
         self.robot_port = int(p("robot_udp_port", 5010).value)
         self.status_port = int(p("status_udp_port", 5011).value)
         # Miroir tracks → lidar_viewer Qt (:5013, même socket obstacles UI)
@@ -48,6 +51,13 @@ class PickTrigger(Node):
         self.stop_to_validate = bool(p("stop_to_validate", True).value)
         # Aligné robot require_patrol : pas de validate/pick hors patrouille
         self.require_patrol = bool(p("require_patrol", True).value)
+        # Rapport collectes (CSV + GUI) — défaut: <lidar_dog>/collections.csv
+        # …/go2_perception/go2_perception → src → ros2_ws → lidar_dog (4×..)
+        _repo = os.path.abspath(os.path.join(os.path.dirname(__file__), *([".."] * 4)))
+        default_csv = os.path.join(_repo, "collections.csv")
+        self.collections_csv = str(p("collections_csv", default_csv).value)
+        self.origin_lat = float(p("geo_origin_lat", 48.8566).value)
+        self.origin_lon = float(p("geo_origin_lon", 2.3522).value)
 
         self.tracker = DetectionTracker(
             confirm_sec=self.confirm_sec,
@@ -59,6 +69,12 @@ class PickTrigger(Node):
         self._patrol_active = False
         self._sent_track_ids = set()
         self._last_wait_log = 0.0
+        self._pending_collect = None  # dict en attente de sequence_done
+        self.collections = CollectionLogger(
+            self.collections_csv,
+            origin_lat=self.origin_lat,
+            origin_lon=self.origin_lon,
+        )
 
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._status_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -88,7 +104,7 @@ class PickTrigger(Node):
         self.get_logger().info(
             "trigger /go2/pick_sequence → UDP %s:%d · /go2/arm_reset → home · "
             "confirm≥%.1fs · stop_to_validate=%s · auto_trigger=%s dist≤%.2fm · "
-            "memory → /go2/memory_markers"
+            "memory → /go2/memory_markers · collections → %s"
             % (
                 self.robot_ip,
                 self.robot_port,
@@ -96,6 +112,7 @@ class PickTrigger(Node):
                 self.stop_to_validate,
                 self.auto_trigger,
                 self.auto_trigger_dist,
+                self.collections_csv,
             )
         )
 
@@ -144,6 +161,65 @@ class PickTrigger(Node):
             return bx, by, math.hypot(bx, by)
         return track.x, track.y, math.hypot(track.x, track.y)
 
+    def _collect_pose_from_track(self, track):
+        """Pose objet en odom pour le rapport CSV / carte."""
+        if track.frame == "odom":
+            ox, oy, oz = float(track.x), float(track.y), float(track.z)
+        elif self.tracker.robot_pose is not None:
+            if track.frame == "camera":
+                bx, by, bz = optical_to_base(track.x, track.y, track.z)
+            else:
+                bx, by, _dist = self._track_base_xy(track)
+                bz = float(track.z)
+            rx, ry, ryaw = self.tracker.robot_pose
+            ox, oy, oz = base_to_odom(bx, by, bz, rx, ry, ryaw)
+        else:
+            bx, by, _ = self._track_base_xy(track)
+            ox, oy, oz = float(bx), float(by), float(track.z)
+        return {
+            "label": track.label,
+            "conf": float(track.conf),
+            "track_id": int(track.track_id),
+            "x": float(ox),
+            "y": float(oy),
+            "z": float(oz),
+        }
+
+    def _record_collection(self, reason="sequence_done"):
+        pending = self._pending_collect
+        self._pending_collect = None
+        if not pending:
+            return
+        row = self.collections.record(
+            label=pending["label"],
+            x=pending["x"],
+            y=pending["y"],
+            z=pending.get("z", 0.0),
+            conf=pending.get("conf", 0.0),
+            track_id=pending.get("track_id", 0),
+        )
+        payload = self.collections.gui_payload(row)
+        payload["reason"] = reason
+        try:
+            raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+            self._sock.sendto(raw, (self.gui_ip, self.gui_port))
+        except OSError as exc:
+            self.get_logger().warn("UDP collection GUI: %s" % exc)
+        self.get_logger().info(
+            "collecté %s @ odom=(%.2f,%.2f) latlon=(%s,%s) → %s"
+            % (
+                row["type"],
+                float(row["x_odom"]),
+                float(row["y_odom"]),
+                row["lat"],
+                row["lon"],
+                self.collections_csv,
+            )
+        )
+        self.status_pub.publish(
+            String(data="collected %s lat=%s lon=%s" % (row["type"], row["lat"], row["lon"]))
+        )
+
     def _fire_pick(self, track, reason="manual"):
         if self.require_patrol and not self._patrol_active:
             self.get_logger().info(
@@ -158,6 +234,7 @@ class PickTrigger(Node):
         # _sent_track_ids rempli seulement quand le robot accepte (approaching)
         self._pending_sent_id = int(track.track_id)
         _bx, _by, dist = self._track_base_xy(track)
+        self._pending_collect = self._collect_pose_from_track(track)
         self.get_logger().info(
             "pick[%s] track=%d %s frame=%s xyz=(%.2f,%.2f,%.2f) dist=%.2f visible=%s"
             % (
@@ -506,9 +583,13 @@ class PickTrigger(Node):
                 self.status_pub.publish(String(data=text))
                 self.get_logger().info("[robot] %s" % text)
                 low = text.lower()
-                if low.startswith(
+                if low.startswith("sequence_done"):
+                    self._record_collection(reason="sequence_done")
+                    self._pick_busy = False
+                    self._validate_holding = False
+                    self._pending_sent_id = None
+                elif low.startswith(
                     (
-                        "sequence_done",
                         "sequence_exit",
                         "sequence_timeout",
                         "sequence_fail",
@@ -518,6 +599,7 @@ class PickTrigger(Node):
                         "rejected_",
                     )
                 ):
+                    self._pending_collect = None
                     self._pick_busy = False
                     self._validate_holding = False
                     self._pending_sent_id = None

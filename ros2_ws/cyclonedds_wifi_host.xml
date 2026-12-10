@@ -3,14 +3,14 @@
   CycloneDDS Wi‑Fi host (PC) → Go2 Jetson
   À CHANGER selon ta machine :
     NetworkInterface address = IP wifi du PC   (ex. ip -4 addr)
-    Peer address             = IP du Jetson    (défaut 192.168.23.251)
+    Peer address             = IP du Jetson
   ROS_DOMAIN_ID=0 (via setup.zsh)
 -->
 <CycloneDDS>
   <Domain id="any">
     <General>
       <Interfaces>
-        <NetworkInterface address="192.168.23.74"/>
+        <NetworkInterface address="10.31.59.183"/>
       </Interfaces>
       <AllowMulticast>true</AllowMulticast>
     </General>
@@ -18,7 +18,7 @@
       <ParticipantIndex>auto</ParticipantIndex>
       <MaxAutoParticipantIndex>100</MaxAutoParticipantIndex>
       <Peers>
-        <Peer address="192.168.23.251"/>
+        <Peer address="10.31.59.107"/>
       </Peers>
     </Discovery>
   </Domain>
