@@ -2,6 +2,7 @@
 
 #include "GeoTiles.h"
 
+#include <QAbstractItemView>
 #include <QAction>
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -13,17 +14,29 @@
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
+#include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
+#include <QCoreApplication>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QMessageBox>
+#include <QProcess>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStatusBar>
+#include <QTabWidget>
+#include <QTableWidget>
+#include <QTableWidgetItem>
+#include <QTextStream>
 #include <QTime>
 #include <QTimer>
 #include <QToolBar>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include <cmath>
@@ -96,6 +109,42 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     m_listenAction->setCheckable(true);
     connect(m_listenAction, &QAction::toggled, this, &MainWindow::onListenToggled);
 
+    tb2->addSeparator();
+    tb2->addWidget(new QLabel(QStringLiteral("  État : ")));
+    m_robotStateBadge = new QLabel(QStringLiteral(" Disconnected "));
+    m_robotStateBadge->setObjectName("robotStateBadge");
+    m_robotStateBadge->setMinimumWidth(130);
+    m_robotStateBadge->setAlignment(Qt::AlignCenter);
+    m_robotStateBadge->setStyleSheet(QStringLiteral(
+        "QLabel#robotStateBadge {"
+        "  color: #fff; background: #6b7280; border-radius: 6px;"
+        "  padding: 4px 12px; font-weight: 700; font-size: 13px;"
+        "}"));
+    tb2->addWidget(m_robotStateBadge);
+
+    tb2->addSeparator();
+    m_estopBtn = new QPushButton(QStringLiteral("ARRÊT D'URGENCE"));
+    m_estopBtn->setObjectName("estopButton");
+    m_estopBtn->setToolTip(QStringLiteral(
+        "Envoie estop UDP au path_follower (coupe path + stop_move)."));
+    m_estopBtn->setStyleSheet(QStringLiteral(
+        "QPushButton#estopButton {"
+        "  background: #dc2626; color: #fff; font-weight: 800;"
+        "  padding: 6px 14px; border: none; border-radius: 6px;"
+        "}"
+        "QPushButton#estopButton:pressed { background: #991b1b; }"));
+    tb2->addWidget(m_estopBtn);
+    connect(m_estopBtn, &QPushButton::clicked, this, &MainWindow::onEmergencyStop);
+
+    // <lidar_dog>/collections.csv (next to ros2_ws), for GUI + pick_trigger
+    {
+        QString repo = QDir(QCoreApplication::applicationDirPath())
+                           .absoluteFilePath(QStringLiteral("../.."));
+        if (!QFileInfo::exists(QDir(repo).filePath(QStringLiteral("ros2_ws"))))
+            repo = QDir::homePath() + QStringLiteral("/Documents/ECE/lidar_dog");
+        m_collectionsCsv = QDir(repo).filePath(QStringLiteral("collections.csv"));
+    }
+
     buildPatrolDock();
     setMapUiEnabled(false);
 
@@ -110,12 +159,17 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     connect(&m_link, &RobotLink::odomPoseReceived, this, &MainWindow::onOdomPose);
     connect(&m_link, &RobotLink::poseReset, this, &MainWindow::onPoseReset);
     connect(&m_link, &RobotLink::obstaclesReceived, this, &MainWindow::onObstacles);
+    connect(&m_link, &RobotLink::tracksReceived, this, &MainWindow::onTracks);
+    connect(&m_link, &RobotLink::robotStateReceived, this, &MainWindow::onRobotState);
+    connect(&m_link, &RobotLink::collectionReceived, this, &MainWindow::onCollection);
+    connect(&m_link, &RobotLink::linkActivity, this, &MainWindow::onLinkActivity);
     connect(m_view, &MapView::zoneChanged, this, &MainWindow::onZoneChanged);
 
     m_view->setRobotPose(m_pose);
     syncPoseWidgets();
     rebuildPatrol();
     m_rosLabel->setText(m_ros.status());
+    reloadCollectionsTable();
     updateStatus();
 }
 
@@ -125,7 +179,7 @@ void MainWindow::buildPatrolDock()
     dock->setObjectName("patrolDock");
     dock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
     dock->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable);
-    dock->setMinimumWidth(292);
+    dock->setMinimumWidth(340);
 
     auto *scroll = new QScrollArea;
     scroll->setWidgetResizable(true);
@@ -219,6 +273,32 @@ void MainWindow::buildPatrolDock()
     zoneLay->addWidget(clearBtn);
     lay->addWidget(m_zoneGroup);
 
+    auto *detBox = new QGroupBox(QStringLiteral("Détection caméra"));
+    auto *detLay = new QVBoxLayout(detBox);
+    auto *detHint = new QLabel(QStringLiteral(
+        "Tracks YOLO (UDP :5013). Bleu = en validation, vert = OK, orange = mémoire."));
+    detHint->setObjectName("hintLabel");
+    detHint->setWordWrap(true);
+    detLay->addWidget(detHint);
+    m_detectLabel = new QLabel(QStringLiteral("aucune détection"));
+    m_detectLabel->setWordWrap(true);
+    m_detectLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    detLay->addWidget(m_detectLabel);
+    lay->addWidget(detBox);
+
+    auto *colBox = new QGroupBox(QStringLiteral("Collectes (aperçu)"));
+    auto *colLay = new QVBoxLayout(colBox);
+    auto *colHint = new QLabel(QStringLiteral(
+        "Live pick → onglet Collectes pour le tableau CSV complet."));
+    colHint->setObjectName("hintLabel");
+    colHint->setWordWrap(true);
+    colLay->addWidget(colHint);
+    m_collectLabel = new QLabel(QStringLiteral("aucune collecte"));
+    m_collectLabel->setWordWrap(true);
+    m_collectLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    colLay->addWidget(m_collectLabel);
+    lay->addWidget(colBox);
+
     lay->addStretch(1);
     scroll->setWidget(panel);
 
@@ -257,7 +337,7 @@ void MainWindow::buildPatrolDock()
     m_pathLabel->setWordWrap(true);
     rosLay->addWidget(m_pathLabel);
 
-    m_robotHostEdit = new QLineEdit(QStringLiteral("192.168.23.251"));
+    m_robotHostEdit = new QLineEdit(QStringLiteral("10.31.59.107"));
     m_pathPortSpin = new QSpinBox;
     m_pathPortSpin->setRange(1, 65535);
     m_pathPortSpin->setValue(5006);
@@ -273,26 +353,52 @@ void MainWindow::buildPatrolDock()
     connect(m_sendBtn, &QPushButton::clicked, this, &MainWindow::onSendPath);
     rosLay->addWidget(m_sendBtn);
 
+    auto *estopDock = new QPushButton(QStringLiteral("Arrêt d'urgence"));
+    estopDock->setObjectName("estopDockButton");
+    estopDock->setStyleSheet(QStringLiteral(
+        "QPushButton#estopDockButton {"
+        "  background: #dc2626; color: #fff; font-weight: 800;"
+        "  padding: 10px; border: none; border-radius: 6px;"
+        "}"));
+    connect(estopDock, &QPushButton::clicked, this, &MainWindow::onEmergencyStop);
+    rosLay->addWidget(estopDock);
+
     m_rosLabel = new QLabel;
     m_rosLabel->setWordWrap(true);
     rosLay->addWidget(m_rosLabel);
 
-    auto *outer = new QWidget;
-    outer->setObjectName("patrolPanel");
-    auto *outerLay = new QVBoxLayout(outer);
-    outerLay->setContentsMargins(0, 0, 0, 0);
-    outerLay->setSpacing(0);
-    outerLay->addWidget(scroll, 1);
-    outerLay->addWidget(footer);
-    dock->setWidget(outer);
+    auto *patrolPage = new QWidget;
+    patrolPage->setObjectName("patrolPanel");
+    auto *patrolLay = new QVBoxLayout(patrolPage);
+    patrolLay->setContentsMargins(0, 0, 0, 0);
+    patrolLay->setSpacing(0);
+    patrolLay->addWidget(scroll, 1);
+    patrolLay->addWidget(footer);
+
+    auto *tabs = new QTabWidget;
+    tabs->setObjectName("sideTabs");
+    tabs->addTab(patrolPage, QStringLiteral("Patrouille"));
+    auto *collectPage = new QWidget;
+    collectPage->setObjectName("collectPanel");
+    buildCollectionsTab(collectPage);
+    tabs->addTab(collectPage, QStringLiteral("Collectes"));
+
+    dock->setWidget(tabs);
     addDockWidget(Qt::RightDockWidgetArea, dock);
 
     const QString style = QStringLiteral(
         "QDockWidget#patrolDock { color: #f2f5f8; }"
         "QDockWidget#patrolDock::title { background: #141a20; padding: 8px; font-weight: 600; }"
         "QScrollArea { border: none; background: #1b2129; }"
-        "QWidget#patrolPanel, QWidget#patrolBody, QWidget#patrolFooter { background: #1b2129; }"
+        "QWidget#patrolPanel, QWidget#patrolBody, QWidget#patrolFooter,"
+        "QWidget#collectPanel { background: #1b2129; }"
         "QWidget#patrolFooter { border-top: 1px solid #343d4a; }"
+        "QTabWidget#sideTabs::pane { border: none; background: #1b2129; }"
+        "QTabWidget#sideTabs QTabBar::tab {"
+        "  background: #12171e; color: #93a0b0; padding: 8px 14px;"
+        "  border: 1px solid #343d4a; border-bottom: none; margin-right: 2px; }"
+        "QTabWidget#sideTabs QTabBar::tab:selected {"
+        "  background: #1b2129; color: #ffb15e; font-weight: 700; }"
         "QDockWidget#patrolDock QLabel { color: #e7edf4; }"
         "QDockWidget#patrolDock QLabel#hintLabel { color: #93a0b0; font-size: 11px; }"
         "QDockWidget#patrolDock QGroupBox {"
@@ -312,7 +418,13 @@ void MainWindow::buildPatrolDock()
         "  background: #e07a1f; border-color: #ffb15e; color: white; font-weight: 700; padding: 8px; }"
         "QDockWidget#patrolDock QPushButton#sendButton:disabled {"
         "  background: #5c4634; color: #c8b8a8; border-color: #5c4634; }"
-        "QDockWidget#patrolDock QCheckBox { color: #e7edf4; }");
+        "QDockWidget#patrolDock QCheckBox { color: #e7edf4; }"
+        "QDockWidget#patrolDock QTableWidget {"
+        "  background: #12171e; color: #e7edf4; gridline-color: #343d4a;"
+        "  border: 1px solid #343d4a; }"
+        "QDockWidget#patrolDock QHeaderView::section {"
+        "  background: #1b2129; color: #ffb15e; padding: 4px;"
+        "  border: 1px solid #343d4a; font-weight: 600; }");
     dock->setStyleSheet(style);
 
     auto applyOrigin = [this](double) { m_view->setGeoOrigin(m_lat->value(), m_lon->value()); };
@@ -439,6 +551,315 @@ void MainWindow::onPoseReset(double x, double y, double theta)
 void MainWindow::onObstacles(const ObstacleSnapshot &snap)
 {
     m_view->setObstacles(snap);
+}
+
+void MainWindow::onTracks(const DetectionSnapshot &snap)
+{
+    m_view->setDetections(snap);
+    if (m_detectLabel)
+        m_detectLabel->setText(m_view->detectionSummary());
+    if (!snap.tracks.isEmpty()) {
+        const DetectionMark &t = snap.tracks.first();
+        statusBar()->showMessage(
+            QStringLiteral("Détection %1 #%2 · base (%3, %4) · conf %5")
+                .arg(t.label.isEmpty() ? QStringLiteral("?") : t.label)
+                .arg(t.trackId)
+                .arg(t.bx, 0, 'f', 2)
+                .arg(t.by, 0, 'f', 2)
+                .arg(t.conf, 0, 'f', 2),
+            2500);
+    }
+}
+
+void MainWindow::onLinkActivity()
+{
+    m_linkAge.restart();
+    m_linkSeen = true;
+    refreshRobotStateBadge();
+}
+
+void MainWindow::onRobotState(const RobotState &state)
+{
+    m_patrolActive = state.patrol;
+    m_pickActive = state.pick || state.validating;
+    m_robotDetail = state.detail;
+    refreshRobotStateBadge();
+}
+
+void MainWindow::onCollection(const CollectionMark &mark)
+{
+    m_view->addCollection(mark);
+    const QString line = QStringLiteral("%1 · %2 · (%3, %4) · %5, %6")
+                             .arg(mark.timestampIso)
+                             .arg(mark.label)
+                             .arg(mark.x, 0, 'f', 2)
+                             .arg(mark.y, 0, 'f', 2)
+                             .arg(mark.lat, 0, 'f', 5)
+                             .arg(mark.lon, 0, 'f', 5);
+    if (m_collectLabel) {
+        QString cur = m_collectLabel->text();
+        if (cur == QStringLiteral("aucune collecte"))
+            cur.clear();
+        const QStringList parts = cur.isEmpty() ? QStringList{} : cur.split(QLatin1Char('\n'));
+        QStringList next = parts;
+        next.prepend(line);
+        while (next.size() > 12)
+            next.removeLast();
+        m_collectLabel->setText(next.join(QLatin1Char('\n')));
+    }
+    reloadCollectionsTable();
+    statusBar()->showMessage(
+        QStringLiteral("Collecté %1 · lat=%2 lon=%3")
+            .arg(mark.label)
+            .arg(mark.lat, 0, 'f', 6)
+            .arg(mark.lon, 0, 'f', 6),
+        4000);
+}
+
+void MainWindow::buildCollectionsTab(QWidget *parentTab)
+{
+    auto *lay = new QVBoxLayout(parentTab);
+    lay->setContentsMargins(12, 10, 12, 10);
+    lay->setSpacing(8);
+
+    auto *hint = new QLabel(QStringLiteral(
+        "Journal CSV des déchets collectés (sequence_done).\n%1")
+                                .arg(m_collectionsCsv));
+    hint->setObjectName("hintLabel");
+    hint->setWordWrap(true);
+    lay->addWidget(hint);
+
+    m_collectCountLabel = new QLabel(QStringLiteral("0 ligne(s)"));
+    lay->addWidget(m_collectCountLabel);
+
+    m_collectTable = new QTableWidget;
+    m_collectTable->setColumnCount(8);
+    m_collectTable->setHorizontalHeaderLabels({
+        QStringLiteral("Horodatage"),
+        QStringLiteral("Type"),
+        QStringLiteral("Conf"),
+        QStringLiteral("Track"),
+        QStringLiteral("x"),
+        QStringLiteral("y"),
+        QStringLiteral("lat"),
+        QStringLiteral("lon"),
+    });
+    m_collectTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_collectTable->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_collectTable->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_collectTable->setAlternatingRowColors(true);
+    m_collectTable->verticalHeader()->setVisible(false);
+    m_collectTable->horizontalHeader()->setStretchLastSection(true);
+    m_collectTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    m_collectTable->setSortingEnabled(true);
+    lay->addWidget(m_collectTable, 1);
+
+    auto *btns = new QHBoxLayout;
+    auto *reloadBtn = new QPushButton(QStringLiteral("Recharger"));
+    auto *csvBtn = new QPushButton(QStringLiteral("Ouvrir CSV"));
+    auto *mapBtn = new QPushButton(QStringLiteral("Carte Folium"));
+    connect(reloadBtn, &QPushButton::clicked, this, &MainWindow::onReloadCollectionsTable);
+    connect(csvBtn, &QPushButton::clicked, this, &MainWindow::onExportCollectionsCsv);
+    connect(mapBtn, &QPushButton::clicked, this, &MainWindow::onOpenCollectionsMap);
+    btns->addWidget(reloadBtn);
+    btns->addWidget(csvBtn);
+    btns->addWidget(mapBtn);
+    lay->addLayout(btns);
+}
+
+void MainWindow::onReloadCollectionsTable()
+{
+    reloadCollectionsTable();
+    statusBar()->showMessage(QStringLiteral("CSV rechargé · %1").arg(m_collectionsCsv), 2500);
+}
+
+void MainWindow::reloadCollectionsTable()
+{
+    if (!m_collectTable)
+        return;
+
+    const bool sorting = m_collectTable->isSortingEnabled();
+    m_collectTable->setSortingEnabled(false);
+    m_collectTable->setRowCount(0);
+
+    QFile f(m_collectionsCsv);
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        if (m_collectCountLabel)
+            m_collectCountLabel->setText(QStringLiteral("CSV introuvable"));
+        m_collectTable->setSortingEnabled(sorting);
+        return;
+    }
+
+    QTextStream in(&f);
+    QString header = in.readLine();
+    Q_UNUSED(header);
+    int rows = 0;
+    while (!in.atEnd()) {
+        const QString line = in.readLine().trimmed();
+        if (line.isEmpty())
+            continue;
+        // Simple CSV split (fields have no embedded commas in our logger)
+        const QStringList cols = line.split(QLatin1Char(','));
+        if (cols.size() < 8)
+            continue;
+        const int r = m_collectTable->rowCount();
+        m_collectTable->insertRow(r);
+        auto put = [&](int c, const QString &text) {
+            auto *item = new QTableWidgetItem(text);
+            if (c >= 2 && c <= 7)
+                item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+            m_collectTable->setItem(r, c, item);
+        };
+        // timestamp_iso,unix_time,type,conf,track_id,x_odom,y_odom,z_odom,lat,lon
+        put(0, cols.value(0));
+        put(1, cols.value(2));
+        put(2, cols.value(3));
+        put(3, cols.value(4));
+        put(4, cols.value(5));
+        put(5, cols.value(6));
+        put(6, cols.value(8));
+        put(7, cols.value(9));
+        ++rows;
+    }
+    f.close();
+
+    if (m_collectCountLabel) {
+        m_collectCountLabel->setText(
+            rows == 0 ? QStringLiteral("Aucune collecte dans le CSV")
+                      : QStringLiteral("%1 collecte(s) · %2")
+                            .arg(rows)
+                            .arg(m_collectionsCsv));
+    }
+    m_collectTable->setSortingEnabled(sorting);
+    if (rows > 0)
+        m_collectTable->scrollToBottom();
+}
+
+void MainWindow::onExportCollectionsCsv()
+{
+    QFileInfo fi(m_collectionsCsv);
+    if (!fi.exists()) {
+        QMessageBox::information(
+            this,
+            QStringLiteral("Collectes"),
+            QStringLiteral("Pas encore de CSV :\n%1").arg(m_collectionsCsv));
+        return;
+    }
+    QDesktopServices::openUrl(QUrl::fromLocalFile(fi.absoluteFilePath()));
+}
+
+void MainWindow::onOpenCollectionsMap()
+{
+    const QString script = QDir(QCoreApplication::applicationDirPath())
+                               .absoluteFilePath(QStringLiteral("../../ros2_ws/scripts/export_collections_map.py"));
+    QString py = script;
+    // Prefer repo path next to sources
+    const QString repoScript = QDir::homePath()
+        + QStringLiteral("/Documents/ECE/lidar_dog/ros2_ws/scripts/export_collections_map.py");
+    if (QFileInfo::exists(repoScript))
+        py = repoScript;
+    else if (!QFileInfo::exists(script)) {
+        QMessageBox::warning(this, QStringLiteral("Carte"),
+                             QStringLiteral("Script introuvable:\n%1").arg(repoScript));
+        return;
+    }
+
+    const QString out = QFileInfo(m_collectionsCsv).absolutePath()
+        + QStringLiteral("/collections_map.html");
+    QProcess proc;
+    proc.setProgram(QStringLiteral("python3"));
+    proc.setArguments({py, QStringLiteral("--csv"), m_collectionsCsv,
+                       QStringLiteral("--out"), out});
+    proc.start();
+    if (!proc.waitForFinished(15000) || proc.exitCode() != 0) {
+        QMessageBox::warning(
+            this,
+            QStringLiteral("Carte Folium"),
+            QStringLiteral("Échec export (pip install folium ?)\n%1")
+                .arg(QString::fromUtf8(proc.readAllStandardError())));
+        return;
+    }
+    QDesktopServices::openUrl(QUrl::fromLocalFile(out));
+}
+
+void MainWindow::refreshRobotStateBadge()
+{
+    if (!m_robotStateBadge)
+        return;
+
+    // Connected = odom/obstacles from Jetson only (not host pick_trigger tracks).
+    const bool robotLive =
+        m_linkSeen && m_linkAge.isValid() && m_linkAge.elapsed() <= kDisconnectMs;
+
+    RobotUiState ui = RobotUiState::Disconnected;
+    if (robotLive) {
+        if (m_pickActive)
+            ui = RobotUiState::PickUp;
+        else if (m_patrolActive)
+            ui = RobotUiState::Patrouille;
+        else
+            ui = RobotUiState::Connected;
+    }
+
+    QString text;
+    QString bg;
+    switch (ui) {
+    case RobotUiState::Disconnected:
+        text = QStringLiteral("Disconnected");
+        bg = QStringLiteral("#6b7280");
+        break;
+    case RobotUiState::Connected:
+        text = QStringLiteral("Connected");
+        bg = QStringLiteral("#16a34a");
+        break;
+    case RobotUiState::Patrouille:
+        text = QStringLiteral("Patrouille");
+        bg = QStringLiteral("#2563eb");
+        break;
+    case RobotUiState::PickUp:
+        text = QStringLiteral("Pick up");
+        bg = QStringLiteral("#ea580c");
+        break;
+    }
+
+    m_robotStateBadge->setText(QStringLiteral(" %1 ").arg(text));
+    m_robotStateBadge->setStyleSheet(QStringLiteral(
+        "QLabel#robotStateBadge {"
+        "  color: #fff; background: %1; border-radius: 6px;"
+        "  padding: 4px 12px; font-weight: 700; font-size: 13px;"
+        "}").arg(bg));
+    if (ui == RobotUiState::Disconnected) {
+        m_robotStateBadge->setToolTip(QStringLiteral(
+            "Pas de lien robot (odom/obstacles). "
+            "perception seule ≠ Connected."));
+    } else if (!m_robotDetail.isEmpty()) {
+        m_robotStateBadge->setToolTip(m_robotDetail);
+    } else {
+        m_robotStateBadge->setToolTip(text);
+    }
+}
+
+void MainWindow::onEmergencyStop()
+{
+    QString err;
+    const QString host = m_robotHostEdit
+        ? m_robotHostEdit->text().trimmed()
+        : QStringLiteral("10.31.59.107");
+    const quint16 port = m_pathPortSpin
+        ? static_cast<quint16>(m_pathPortSpin->value())
+        : static_cast<quint16>(5006);
+    if (!m_ros.sendEstop(host, port, &err)) {
+        QMessageBox::warning(this, QStringLiteral("Arrêt d'urgence"), err);
+        return;
+    }
+    m_patrolActive = false;
+    m_pickActive = false;
+    m_robotDetail = QStringLiteral("estop");
+    refreshRobotStateBadge();
+    statusBar()->showMessage(
+        QStringLiteral("ARRÊT D'URGENCE envoyé → %1:%2").arg(host).arg(port), 5000);
+    if (m_rosLabel)
+        m_rosLabel->setText(m_ros.status());
 }
 
 void MainWindow::applyManualPose()
@@ -574,10 +995,16 @@ void MainWindow::updateStatus()
               .arg(m_link.obstaclesPort())
               .arg(m_view->obstacleCount())
         : QStringLiteral("obst off");
+    refreshRobotStateBadge();
+
+    const QString det = m_view->detectionCount() > 0
+        ? QStringLiteral("det %1").arg(m_view->detectionCount())
+        : QStringLiteral("det —");
     m_statusLabel->setText(
-        QStringLiteral("%1  |  %2  |  odom pkts: %3  |  carte: %4  |  x=%5 y=%6 yaw=%7°")
+        QStringLiteral("%1  |  %2  |  %3  |  odom pkts: %4  |  carte: %5  |  x=%6 y=%7 yaw=%8°")
             .arg(net)
             .arg(obst)
+            .arg(det)
             .arg(m_link.odomCount())
             .arg(m_mapCheck->isChecked() ? QStringLiteral("on") : QStringLiteral("off"))
             .arg(m_pose.x, 0, 'f', 2)

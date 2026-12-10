@@ -878,6 +878,11 @@ CMakeFiles/lidar_viewer.dir/main.cpp.o: \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/qfontvariableaxis.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qsizepolicy.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qtabwidget.h \
+ /home/tristan/Documents/ECE/lidar_dog/CollectionSnapshot.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QString \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QVector \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qvector.h \
+ /home/tristan/Documents/ECE/lidar_dog/DetectionSnapshot.h \
  /home/tristan/Documents/ECE/lidar_dog/MapView.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/QPolygonF \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QWidget \
@@ -887,13 +892,10 @@ CMakeFiles/lidar_viewer.dir/main.cpp.o: \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QObject \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QRectF \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QSet \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QVector \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qvector.h \
  /home/tristan/Documents/ECE/lidar_dog/LidarScan.h \
  /home/tristan/Documents/ECE/lidar_dog/ObstacleSnapshot.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QPointF \
  /home/tristan/Documents/ECE/lidar_dog/OccupancyMap.h \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QString \
  /home/tristan/Documents/ECE/lidar_dog/Pose2D.h \
  /home/tristan/Documents/ECE/lidar_dog/PathPublisher.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtNetwork/QUdpSocket \
@@ -905,4 +907,7 @@ CMakeFiles/lidar_viewer.dir/main.cpp.o: \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qiodevice.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtNetwork/qhostaddress.h \
  /home/tristan/Documents/ECE/lidar_dog/PatrolPath.h \
- /home/tristan/Documents/ECE/lidar_dog/RobotLink.h
+ /home/tristan/Documents/ECE/lidar_dog/RobotLink.h \
+ /home/tristan/Documents/ECE/lidar_dog/RobotState.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QElapsedTimer \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qelapsedtimer.h

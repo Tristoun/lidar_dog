@@ -58,6 +58,18 @@ template <> constexpr inline auto MainWindow::qt_create_metaobjectdata<qt_meta_t
         "onObstacles",
         "ObstacleSnapshot",
         "snap",
+        "onTracks",
+        "DetectionSnapshot",
+        "onRobotState",
+        "RobotState",
+        "state",
+        "onCollection",
+        "CollectionMark",
+        "mark",
+        "onExportCollectionsCsv",
+        "onOpenCollectionsMap",
+        "onReloadCollectionsTable",
+        "onLinkActivity",
         "onListenToggled",
         "applyManualPose",
         "updateStatus",
@@ -67,7 +79,8 @@ template <> constexpr inline auto MainWindow::qt_create_metaobjectdata<qt_meta_t
         "onToolChanged",
         "id",
         "rebuildPatrol",
-        "onSendPath"
+        "onSendPath",
+        "onEmergencyStop"
     };
 
     QtMocHelpers::UintData qt_methods {
@@ -97,26 +110,48 @@ template <> constexpr inline auto MainWindow::qt_create_metaobjectdata<qt_meta_t
         QtMocHelpers::SlotData<void(const ObstacleSnapshot &)>(17, 2, QMC::AccessPrivate, QMetaType::Void, {{
             { 0x80000000 | 18, 19 },
         }}),
+        // Slot 'onTracks'
+        QtMocHelpers::SlotData<void(const DetectionSnapshot &)>(20, 2, QMC::AccessPrivate, QMetaType::Void, {{
+            { 0x80000000 | 21, 19 },
+        }}),
+        // Slot 'onRobotState'
+        QtMocHelpers::SlotData<void(const RobotState &)>(22, 2, QMC::AccessPrivate, QMetaType::Void, {{
+            { 0x80000000 | 23, 24 },
+        }}),
+        // Slot 'onCollection'
+        QtMocHelpers::SlotData<void(const CollectionMark &)>(25, 2, QMC::AccessPrivate, QMetaType::Void, {{
+            { 0x80000000 | 26, 27 },
+        }}),
+        // Slot 'onExportCollectionsCsv'
+        QtMocHelpers::SlotData<void()>(28, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onOpenCollectionsMap'
+        QtMocHelpers::SlotData<void()>(29, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onReloadCollectionsTable'
+        QtMocHelpers::SlotData<void()>(30, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onLinkActivity'
+        QtMocHelpers::SlotData<void()>(31, 2, QMC::AccessPrivate, QMetaType::Void),
         // Slot 'onListenToggled'
-        QtMocHelpers::SlotData<void(bool)>(20, 2, QMC::AccessPrivate, QMetaType::Void, {{
+        QtMocHelpers::SlotData<void(bool)>(32, 2, QMC::AccessPrivate, QMetaType::Void, {{
             { QMetaType::Bool, 4 },
         }}),
         // Slot 'applyManualPose'
-        QtMocHelpers::SlotData<void()>(21, 2, QMC::AccessPrivate, QMetaType::Void),
+        QtMocHelpers::SlotData<void()>(33, 2, QMC::AccessPrivate, QMetaType::Void),
         // Slot 'updateStatus'
-        QtMocHelpers::SlotData<void()>(22, 2, QMC::AccessPrivate, QMetaType::Void),
+        QtMocHelpers::SlotData<void()>(34, 2, QMC::AccessPrivate, QMetaType::Void),
         // Slot 'onZoneChanged'
-        QtMocHelpers::SlotData<void(const QPolygonF &)>(23, 2, QMC::AccessPrivate, QMetaType::Void, {{
-            { 0x80000000 | 24, 25 },
+        QtMocHelpers::SlotData<void(const QPolygonF &)>(35, 2, QMC::AccessPrivate, QMetaType::Void, {{
+            { 0x80000000 | 36, 37 },
         }}),
         // Slot 'onToolChanged'
-        QtMocHelpers::SlotData<void(int)>(26, 2, QMC::AccessPrivate, QMetaType::Void, {{
-            { QMetaType::Int, 27 },
+        QtMocHelpers::SlotData<void(int)>(38, 2, QMC::AccessPrivate, QMetaType::Void, {{
+            { QMetaType::Int, 39 },
         }}),
         // Slot 'rebuildPatrol'
-        QtMocHelpers::SlotData<void()>(28, 2, QMC::AccessPrivate, QMetaType::Void),
+        QtMocHelpers::SlotData<void()>(40, 2, QMC::AccessPrivate, QMetaType::Void),
         // Slot 'onSendPath'
-        QtMocHelpers::SlotData<void()>(29, 2, QMC::AccessPrivate, QMetaType::Void),
+        QtMocHelpers::SlotData<void()>(41, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onEmergencyStop'
+        QtMocHelpers::SlotData<void()>(42, 2, QMC::AccessPrivate, QMetaType::Void),
     };
     QtMocHelpers::UintData qt_properties {
     };
@@ -147,13 +182,21 @@ void MainWindow::qt_static_metacall(QObject *_o, QMetaObject::Call _c, int _id, 
         case 4: _t->onOdomPose((*reinterpret_cast<std::add_pointer_t<double>>(_a[1])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[2])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[3]))); break;
         case 5: _t->onPoseReset((*reinterpret_cast<std::add_pointer_t<double>>(_a[1])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[2])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[3]))); break;
         case 6: _t->onObstacles((*reinterpret_cast<std::add_pointer_t<ObstacleSnapshot>>(_a[1]))); break;
-        case 7: _t->onListenToggled((*reinterpret_cast<std::add_pointer_t<bool>>(_a[1]))); break;
-        case 8: _t->applyManualPose(); break;
-        case 9: _t->updateStatus(); break;
-        case 10: _t->onZoneChanged((*reinterpret_cast<std::add_pointer_t<QPolygonF>>(_a[1]))); break;
-        case 11: _t->onToolChanged((*reinterpret_cast<std::add_pointer_t<int>>(_a[1]))); break;
-        case 12: _t->rebuildPatrol(); break;
-        case 13: _t->onSendPath(); break;
+        case 7: _t->onTracks((*reinterpret_cast<std::add_pointer_t<DetectionSnapshot>>(_a[1]))); break;
+        case 8: _t->onRobotState((*reinterpret_cast<std::add_pointer_t<RobotState>>(_a[1]))); break;
+        case 9: _t->onCollection((*reinterpret_cast<std::add_pointer_t<CollectionMark>>(_a[1]))); break;
+        case 10: _t->onExportCollectionsCsv(); break;
+        case 11: _t->onOpenCollectionsMap(); break;
+        case 12: _t->onReloadCollectionsTable(); break;
+        case 13: _t->onLinkActivity(); break;
+        case 14: _t->onListenToggled((*reinterpret_cast<std::add_pointer_t<bool>>(_a[1]))); break;
+        case 15: _t->applyManualPose(); break;
+        case 16: _t->updateStatus(); break;
+        case 17: _t->onZoneChanged((*reinterpret_cast<std::add_pointer_t<QPolygonF>>(_a[1]))); break;
+        case 18: _t->onToolChanged((*reinterpret_cast<std::add_pointer_t<int>>(_a[1]))); break;
+        case 19: _t->rebuildPatrol(); break;
+        case 20: _t->onSendPath(); break;
+        case 21: _t->onEmergencyStop(); break;
         default: ;
         }
     }
@@ -178,14 +221,14 @@ int MainWindow::qt_metacall(QMetaObject::Call _c, int _id, void **_a)
     if (_id < 0)
         return _id;
     if (_c == QMetaObject::InvokeMetaMethod) {
-        if (_id < 14)
+        if (_id < 22)
             qt_static_metacall(this, _c, _id, _a);
-        _id -= 14;
+        _id -= 22;
     }
     if (_c == QMetaObject::RegisterMethodArgumentMetaType) {
-        if (_id < 14)
+        if (_id < 22)
             *reinterpret_cast<QMetaType *>(_a[0]) = QMetaType();
-        _id -= 14;
+        _id -= 22;
     }
     return _id;
 }

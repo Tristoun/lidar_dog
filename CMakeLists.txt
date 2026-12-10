@@ -46,6 +46,9 @@ add_executable(lidar_viewer
     GeoTiles.h GeoTiles.cpp
     LidarScan.h
     ObstacleSnapshot.h
+    DetectionSnapshot.h
+    CollectionSnapshot.h
+    RobotState.h
     Pose2D.h
 )
 

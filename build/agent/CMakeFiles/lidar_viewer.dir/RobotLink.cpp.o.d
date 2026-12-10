@@ -334,15 +334,19 @@ CMakeFiles/lidar_viewer.dir/RobotLink.cpp.o: \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/q20iterator.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtNetwork/qhostaddress.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qshareddata.h \
- /home/tristan/Documents/ECE/lidar_dog/LidarScan.h \
+ /home/tristan/Documents/ECE/lidar_dog/CollectionSnapshot.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QString \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QVector \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qvector.h \
+ /home/tristan/Documents/ECE/lidar_dog/DetectionSnapshot.h \
+ /home/tristan/Documents/ECE/lidar_dog/LidarScan.h \
  /home/tristan/Documents/ECE/lidar_dog/ObstacleSnapshot.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QPointF \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qpoint.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qcheckedint_impl.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/q23utility.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/q20utility.h \
+ /home/tristan/Documents/ECE/lidar_dog/RobotState.h \
  /home/tristan/Documents/ECE/lidar_dog/Pose2D.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QJsonArray \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qjsonarray.h \

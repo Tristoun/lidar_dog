@@ -1,8 +1,11 @@
 #pragma once
 #include <QObject>
 #include <QUdpSocket>
+#include "CollectionSnapshot.h"
+#include "DetectionSnapshot.h"
 #include "LidarScan.h"
 #include "ObstacleSnapshot.h"
+#include "RobotState.h"
 
 // Receives UDP datagrams (one JSON object each) from the robot.
 //
@@ -13,8 +16,11 @@
 //  {"type":"reset","x":..,"y":..,"theta":..}
 //  {"type":"cmd_vel","vx":..,"vy":..,"vz":..}
 //
-// Port 5012 (startObstacles) — Jetson go2_obstacles:
-//  {"type":"obstacles","obstacles":[{"x":..,"y":..},...], "front_blocked":bool, ...}
+// Port 5013 (startObstacles) — Jetson dual-send + pick_trigger host:
+//  {"type":"obstacles","obstacles":[{"x":..,"y":..},...], ...}
+//  {"type":"tracks","tracks":[{"track_id":..,"label":..,"bx":..,"by":..,...},...]}
+//  {"type":"robot_state","patrol":bool,"pick":bool,"validating":bool,...}
+//  {"type":"collection","label":..,"x":..,"y":..,"lat":..,"lon":..,"timestamp_iso":..}
 class RobotLink : public QObject {
     Q_OBJECT
 public:
@@ -35,6 +41,7 @@ public:
     quint64 scanCount() const { return m_scanCount; }
     quint64 odomCount() const { return m_odomCount; }
     quint64 obstacleCount() const { return m_obstacleCount; }
+    quint64 trackCount() const { return m_trackCount; }
     quint64 cmdVelCount() const { return m_cmdVelCount; }
     quint64 badCount() const { return m_badCount; }
 
@@ -45,6 +52,11 @@ signals:
     void poseReset(double x, double y, double theta);
     void cmdVelReceived(double vx, double vy, double vz);
     void obstaclesReceived(const ObstacleSnapshot &snap);
+    void tracksReceived(const DetectionSnapshot &snap);
+    void robotStateReceived(const RobotState &state);
+    void collectionReceived(const CollectionMark &mark);
+    // Robot-sourced only (odom / scan / obstacles / cmd_vel). Host tracks ≠ Connected.
+    void linkActivity();
 
 private slots:
     void onReadyRead();
@@ -59,6 +71,7 @@ private:
     quint64 m_scanCount = 0;
     quint64 m_odomCount = 0;
     quint64 m_obstacleCount = 0;
+    quint64 m_trackCount = 0;
     quint64 m_cmdVelCount = 0;
     quint64 m_badCount = 0;
 };

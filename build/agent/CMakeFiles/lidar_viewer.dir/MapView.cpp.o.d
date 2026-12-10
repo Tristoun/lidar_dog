@@ -392,19 +392,21 @@ CMakeFiles/lidar_viewer.dir/MapView.cpp.o: \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/qbitmap.h \
  /usr/include/c++/13/deque /usr/include/c++/13/bits/stl_deque.h \
  /usr/include/c++/13/bits/deque.tcc \
+ /home/tristan/Documents/ECE/lidar_dog/CollectionSnapshot.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QString \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QVector \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qvector.h \
+ /home/tristan/Documents/ECE/lidar_dog/DetectionSnapshot.h \
  /home/tristan/Documents/ECE/lidar_dog/GeoTiles.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QHash \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/QImage \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QObject \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QRectF \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QSet \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QVector \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qvector.h \
  /home/tristan/Documents/ECE/lidar_dog/LidarScan.h \
  /home/tristan/Documents/ECE/lidar_dog/ObstacleSnapshot.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QPointF \
  /home/tristan/Documents/ECE/lidar_dog/OccupancyMap.h \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QString \
  /home/tristan/Documents/ECE/lidar_dog/Pose2D.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QApplication \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qapplication.h \
@@ -445,6 +447,7 @@ CMakeFiles/lidar_viewer.dir/MapView.cpp.o: \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/qpainter.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/qtextoption.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/qpen.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QStringList \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QTimer \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qtimer.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/QWheelEvent

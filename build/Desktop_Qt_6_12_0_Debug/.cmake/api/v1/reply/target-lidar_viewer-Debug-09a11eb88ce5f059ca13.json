@@ -97,13 +97,13 @@
 			{
 				"command" : 1,
 				"file" : 0,
-				"line" : 51,
+				"line" : 55,
 				"parent" : 0
 			},
 			{
 				"command" : 1,
 				"file" : 0,
-				"line" : 55,
+				"line" : 59,
 				"parent" : 0
 			},
 			{
@@ -849,7 +849,7 @@
 			{
 				"command" : 10,
 				"file" : 0,
-				"line" : 54,
+				"line" : 58,
 				"parent" : 0
 			},
 			{
@@ -1614,21 +1614,25 @@
 				12,
 				14,
 				16,
-				17
+				17,
+				18,
+				19,
+				20,
+				21
 			]
 		},
 		{
 			"name" : "",
 			"sourceIndexes" : 
 			[
-				18
+				22
 			]
 		},
 		{
 			"name" : "CMake Rules",
 			"sourceIndexes" : 
 			[
-				19
+				23
 			]
 		}
 	],
@@ -1727,6 +1731,26 @@
 		{
 			"backtrace" : 1,
 			"path" : "LidarScan.h",
+			"sourceGroupIndex" : 1
+		},
+		{
+			"backtrace" : 1,
+			"path" : "ObstacleSnapshot.h",
+			"sourceGroupIndex" : 1
+		},
+		{
+			"backtrace" : 1,
+			"path" : "DetectionSnapshot.h",
+			"sourceGroupIndex" : 1
+		},
+		{
+			"backtrace" : 1,
+			"path" : "CollectionSnapshot.h",
+			"sourceGroupIndex" : 1
+		},
+		{
+			"backtrace" : 1,
+			"path" : "RobotState.h",
 			"sourceGroupIndex" : 1
 		},
 		{

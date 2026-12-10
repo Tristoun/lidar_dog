@@ -7,6 +7,7 @@
 #include <QLineF>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QStringList>
 #include <QTimer>
 #include <QWheelEvent>
 #include <algorithm>
@@ -97,6 +98,62 @@ void MapView::clearObstacles()
     update();
 }
 
+void MapView::setDetections(const DetectionSnapshot &snap)
+{
+    m_detections.clear();
+    m_detections.reserve(snap.tracks.size());
+    QStringList parts;
+    for (const DetectionMark &m : snap.tracks) {
+        DetWorld d;
+        d.mark = m;
+        m_detections.append(d);
+        const QString state = m.confirmed
+            ? (m.visible ? QStringLiteral("OK") : QStringLiteral("MEM"))
+            : QStringLiteral("…%1s").arg(m.streakSec, 0, 'f', 1);
+        parts << QStringLiteral("id%1 %2 %3 (%4, %5)")
+                     .arg(m.trackId)
+                     .arg(m.label.isEmpty() ? QStringLiteral("?") : m.label)
+                     .arg(state)
+                     .arg(m.bx, 0, 'f', 2)
+                     .arg(m.by, 0, 'f', 2);
+    }
+    m_detectionSummary = parts.isEmpty()
+        ? QStringLiteral("aucune détection")
+        : parts.join(QStringLiteral("  ·  "));
+    refreshDetectionWorld();
+    update();
+}
+
+void MapView::clearDetections()
+{
+    m_detections.clear();
+    m_detectionSummary = QStringLiteral("aucune détection");
+    update();
+}
+
+void MapView::addCollection(const CollectionMark &mark)
+{
+    m_collections.append(mark);
+    update();
+}
+
+void MapView::clearCollections()
+{
+    m_collections.clear();
+    update();
+}
+
+void MapView::refreshDetectionWorld()
+{
+    const double c = std::cos(m_pose.theta);
+    const double s = std::sin(m_pose.theta);
+    for (DetWorld &d : m_detections) {
+        const double bx = d.mark.bx;
+        const double by = d.mark.by;
+        d.world = QPointF(m_pose.x + c * bx - s * by, m_pose.y + s * bx + c * by);
+    }
+}
+
 void MapView::setRobotPose(const Pose2D &pose)
 {
     m_pose = pose;
@@ -107,6 +164,7 @@ void MapView::setRobotPose(const Pose2D &pose)
             m_trail.remove(0, m_trail.size() - kMaxTrail);
     }
     if (m_follow) m_center = p;
+    refreshDetectionWorld();
     update();
 }
 
@@ -203,6 +261,38 @@ void MapView::drawObstacles(QPainter &p) const
     p.setBrush(QColor(255, 140, 30, 210));
     for (const QPointF &pt : m_obstacles)
         p.drawEllipse(pt, r, r);
+}
+
+void MapView::drawDetections(QPainter &p) const
+{
+    for (const DetWorld &d : m_detections) {
+        QColor fill;
+        if (d.mark.confirmed && d.mark.visible)
+            fill = QColor(40, 220, 90, 230);
+        else if (d.mark.confirmed)
+            fill = QColor(255, 150, 40, 200);
+        else
+            fill = QColor(60, 140, 255, 200);
+
+        const double r = d.mark.confirmed ? 0.14 : 0.11;
+        p.setPen(QPen(QColor(255, 255, 255, 220), 0.025));
+        p.setBrush(fill);
+        p.drawEllipse(d.world, r, r);
+    }
+}
+
+void MapView::drawCollections(QPainter &p) const
+{
+    for (const CollectionMark &c : m_collections) {
+        const QPointF pt(c.x, c.y);
+        p.setPen(QPen(QColor(255, 255, 255, 230), 0.03));
+        p.setBrush(QColor(180, 40, 220, 220));
+        p.drawEllipse(pt, 0.16, 0.16);
+        // small cross
+        p.setPen(QPen(Qt::white, 0.04));
+        p.drawLine(pt + QPointF(-0.1, 0), pt + QPointF(0.1, 0));
+        p.drawLine(pt + QPointF(0, -0.1), pt + QPointF(0, 0.1));
+    }
 }
 
 QTransform MapView::worldToScreen() const
@@ -465,6 +555,42 @@ void MapView::drawHandlesAndHud(QPainter &p) const
     p.setPen(QColor(230, 255, 236));
     p.drawText(chip, Qt::AlignCenter, name);
 
+    // Detection labels (screen space)
+    QFont detFont = p.font();
+    detFont.setBold(true);
+    detFont.setPixelSize(11);
+    p.setFont(detFont);
+    const QFontMetrics dfm(detFont);
+    for (const DetWorld &d : m_detections) {
+        const QPointF s = xf.map(d.world);
+        const QString state = d.mark.confirmed
+            ? (d.mark.visible ? QStringLiteral("OK") : QStringLiteral("MEM"))
+            : QStringLiteral("…%1s").arg(d.mark.streakSec, 0, 'f', 1);
+        const QString txt = QStringLiteral("%1 #%2 %3")
+                                .arg(d.mark.label.isEmpty() ? QStringLiteral("?") : d.mark.label)
+                                .arg(d.mark.trackId)
+                                .arg(state);
+        const QRect br = dfm.boundingRect(txt);
+        const QRectF box(s.x() + 10, s.y() - br.height() - 8, br.width() + 10, br.height() + 6);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(8, 16, 28, 220));
+        p.drawRoundedRect(box, 4, 4);
+        p.setPen(QColor(200, 230, 255));
+        p.drawText(box, Qt::AlignCenter, txt);
+    }
+    for (const CollectionMark &c : m_collections) {
+        const QPointF s = xf.map(QPointF(c.x, c.y));
+        const QString txt = QStringLiteral("✓ %1").arg(
+            c.label.isEmpty() ? QStringLiteral("?") : c.label);
+        const QRect br = dfm.boundingRect(txt);
+        const QRectF box(s.x() + 10, s.y() - br.height() - 8, br.width() + 10, br.height() + 6);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(40, 10, 50, 230));
+        p.drawRoundedRect(box, 4, 4);
+        p.setPen(QColor(240, 180, 255));
+        p.drawText(box, Qt::AlignCenter, txt);
+    }
+
     p.setPen(Qt::white);
     QFont hud = p.font();
     hud.setBold(false);
@@ -488,7 +614,7 @@ void MapView::drawHandlesAndHud(QPainter &p) const
 
     p.setPen(Qt::NoPen);
     p.setBrush(QColor(8, 12, 16, 170));
-    p.drawRoundedRect(QRectF(8, height() - 40, 560, 26), 4, 4);
+    p.drawRoundedRect(QRectF(8, height() - 40, 720, 26), 4, 4);
     const int ly = height() - 22;
     p.setPen(QColor(255, 96, 64));
     p.drawText(16, ly, QStringLiteral("zone"));
@@ -496,13 +622,17 @@ void MapView::drawHandlesAndHud(QPainter &p) const
     p.drawText(70, ly, QStringLiteral("patrouille"));
     p.setPen(QColor(255, 150, 40));
     p.drawText(168, ly, QStringLiteral("obstacles"));
+    p.setPen(QColor(60, 160, 255));
+    p.drawText(268, ly, QStringLiteral("détection"));
+    p.setPen(QColor(200, 80, 240));
+    p.drawText(360, ly, QStringLiteral("collecté"));
     p.setPen(QColor(80, 230, 140));
-    p.drawText(268, ly, QStringLiteral("chien"));
+    p.drawText(450, ly, QStringLiteral("chien"));
     p.setPen(QColor(210, 218, 226));
     const QString mode = (m_tool == Tool::EditZone)
         ? QStringLiteral("outil zone  ·  %1/4 coins").arg(m_zone.size())
         : QStringLiteral("outil navigation");
-    p.drawText(330, ly, mode);
+    p.drawText(510, ly, mode);
     if (m_showMap && m_geo->hasImagery()) {
         p.setPen(QColor(230, 230, 230, 200));
         const QString credit = m_geo->status();
@@ -540,6 +670,8 @@ void MapView::paintEvent(QPaintEvent *)
     }
 
     drawObstacles(p);
+    drawDetections(p);
+    drawCollections(p);
     drawZoneAndPath(p);
 
     if (m_showTrail && m_trail.size() > 1) {

@@ -1427,6 +1427,18 @@
 	"HEADERS" : 
 	[
 		[
+			"/home/tristan/Documents/ECE/lidar_dog/CollectionSnapshot.h",
+			"Mu",
+			"EWIEGA46WW/moc_CollectionSnapshot.cpp",
+			null
+		],
+		[
+			"/home/tristan/Documents/ECE/lidar_dog/DetectionSnapshot.h",
+			"Mu",
+			"EWIEGA46WW/moc_DetectionSnapshot.cpp",
+			null
+		],
+		[
 			"/home/tristan/Documents/ECE/lidar_dog/GeoTiles.h",
 			"Mu",
 			"EWIEGA46WW/moc_GeoTiles.cpp",
@@ -1484,6 +1496,12 @@
 			"/home/tristan/Documents/ECE/lidar_dog/RobotLink.h",
 			"Mu",
 			"EWIEGA46WW/moc_RobotLink.cpp",
+			null
+		],
+		[
+			"/home/tristan/Documents/ECE/lidar_dog/RobotState.h",
+			"Mu",
+			"EWIEGA46WW/moc_RobotState.cpp",
 			null
 		]
 	],

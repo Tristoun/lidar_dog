@@ -3,6 +3,8 @@
 #include <QWidget>
 #include <deque>
 
+#include "CollectionSnapshot.h"
+#include "DetectionSnapshot.h"
 #include "GeoTiles.h"
 #include "LidarScan.h"
 #include "ObstacleSnapshot.h"
@@ -28,6 +30,11 @@ public:
     void setRobotPose(const Pose2D &pose);
     void addScan(const LidarScan &scan);   // placed using the CURRENT pose
     void setObstacles(const ObstacleSnapshot &snap);  // base_link → world via pose
+    void setDetections(const DetectionSnapshot &snap);  // base_link → world via pose
+    void clearDetections();
+    void addCollection(const CollectionMark &mark);  // odom/world metres
+    void clearCollections();
+    QVector<CollectionMark> collections() const { return m_collections; }
 
     void setFollow(bool on);
     bool follow() const { return m_follow; }
@@ -49,6 +56,9 @@ public:
 
     void setPatrolPath(const QVector<Pose2D> &path);
     int obstacleCount() const { return m_obstacles.size(); }
+    int detectionCount() const { return m_detections.size(); }
+    QString detectionSummary() const { return m_detectionSummary; }
+    int collectionCount() const { return m_collections.size(); }
 
 signals:
     void followChanged(bool on);          // user panned, follow switched off
@@ -73,6 +83,8 @@ private:
     void drawGeo(QPainter &p);
     void drawGrid(QPainter &p) const;
     void drawObstacles(QPainter &p) const;
+    void drawDetections(QPainter &p) const;
+    void drawCollections(QPainter &p) const;
     void drawZoneAndPath(QPainter &p) const;
     void drawRobot(QPainter &p) const;
     void drawHandlesAndHud(QPainter &p) const;
@@ -87,6 +99,14 @@ private:
     int m_scanHistory = 1;
     QVector<QPointF> m_obstacles;    // world frame
     double m_obstGrid = 0.20;
+    struct DetWorld {
+        QPointF world;
+        DetectionMark mark;  // mark.bx/by stay base_link
+    };
+    QVector<DetWorld> m_detections;
+    QString m_detectionSummary;
+    QVector<CollectionMark> m_collections;  // already in world/odom
+    void refreshDetectionWorld();
 
     Tool m_tool = Tool::Navigate;
     QPolygonF m_zone;

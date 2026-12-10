@@ -26,6 +26,10 @@ public:
                  const QString &rosTopic, const QString &robotHost, quint16 udpPort,
                  QString *error = nullptr);
 
+    /** UDP type=estop → path_follower : clear path + stop_move. */
+    bool sendEstop(const QString &robotHost, quint16 pathUdpPort,
+                   QString *error = nullptr);
+
 private:
     struct Impl;
     std::unique_ptr<Impl> m;

@@ -404,6 +404,9 @@ CMakeFiles/lidar_viewer.dir/lidar_viewer_autogen/mocs_compilation.cpp.o: \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/qcursor.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/qbitmap.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qtabwidget.h \
+ /home/tristan/Documents/ECE/lidar_dog/build/agent/lidar_viewer_autogen/EWIEGA46WW/../../../../CollectionSnapshot.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QString \
+ /home/tristan/Documents/ECE/lidar_dog/build/agent/lidar_viewer_autogen/EWIEGA46WW/../../../../DetectionSnapshot.h \
  /home/tristan/Documents/ECE/lidar_dog/build/agent/lidar_viewer_autogen/EWIEGA46WW/../../../../MapView.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/QPolygonF \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QWidget \
@@ -413,7 +416,6 @@ CMakeFiles/lidar_viewer.dir/lidar_viewer_autogen/mocs_compilation.cpp.o: \
  /home/tristan/Documents/ECE/lidar_dog/build/agent/lidar_viewer_autogen/EWIEGA46WW/../../../../ObstacleSnapshot.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QPointF \
  /home/tristan/Documents/ECE/lidar_dog/build/agent/lidar_viewer_autogen/EWIEGA46WW/../../../../OccupancyMap.h \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QString \
  /home/tristan/Documents/ECE/lidar_dog/build/agent/lidar_viewer_autogen/EWIEGA46WW/../../../../Pose2D.h \
  /home/tristan/Documents/ECE/lidar_dog/build/agent/lidar_viewer_autogen/EWIEGA46WW/../../../../PathPublisher.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtNetwork/QUdpSocket \
@@ -426,6 +428,9 @@ CMakeFiles/lidar_viewer.dir/lidar_viewer_autogen/mocs_compilation.cpp.o: \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtNetwork/qhostaddress.h \
  /home/tristan/Documents/ECE/lidar_dog/build/agent/lidar_viewer_autogen/EWIEGA46WW/../../../../PatrolPath.h \
  /home/tristan/Documents/ECE/lidar_dog/build/agent/lidar_viewer_autogen/EWIEGA46WW/../../../../RobotLink.h \
+ /home/tristan/Documents/ECE/lidar_dog/build/agent/lidar_viewer_autogen/EWIEGA46WW/../../../../RobotState.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QElapsedTimer \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qelapsedtimer.h \
  /home/tristan/Documents/ECE/lidar_dog/build/agent/lidar_viewer_autogen/EWIEGA46WW/moc_MapView.cpp \
  /home/tristan/Documents/ECE/lidar_dog/build/agent/lidar_viewer_autogen/EWIEGA46WW/moc_PathPublisher.cpp \
  /home/tristan/Documents/ECE/lidar_dog/build/agent/lidar_viewer_autogen/EWIEGA46WW/moc_RobotLink.cpp

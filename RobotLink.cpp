@@ -74,7 +74,58 @@ void RobotLink::handleObstaclesDatagram(const QByteArray &data)
         return;
     }
     const QJsonObject o = doc.object();
-    if (o.value("type").toString() != QLatin1String("obstacles")) {
+    const QString type = o.value("type").toString();
+
+    if (type == QLatin1String("tracks") || type == QLatin1String("detections")) {
+        DetectionSnapshot snap;
+        const QJsonArray arr = o.value("tracks").toArray();
+        snap.tracks.reserve(arr.size());
+        for (const QJsonValue &v : arr) {
+            const QJsonObject t = v.toObject();
+            DetectionMark m;
+            m.trackId = t.value("track_id").toInt(0);
+            m.label = t.value("label").toString();
+            m.conf = t.value("conf").toDouble(0.0);
+            // Prefer base_link (bx/by); fall back to x/y
+            m.bx = t.contains("bx") ? t.value("bx").toDouble(0.0) : t.value("x").toDouble(0.0);
+            m.by = t.contains("by") ? t.value("by").toDouble(0.0) : t.value("y").toDouble(0.0);
+            m.confirmed = t.value("confirmed").toBool(false);
+            m.visible = t.value("visible").toBool(false);
+            m.streakSec = t.value("streak_sec").toDouble(0.0);
+            snap.tracks.append(m);
+        }
+        ++m_trackCount;
+        // Host-only (pick_trigger) — does NOT count as robot Connected.
+        emit tracksReceived(snap);
+        return;
+    }
+
+    if (type == QLatin1String("robot_state") || type == QLatin1String("status")) {
+        RobotState st;
+        st.patrol = o.value("patrol").toBool(o.value("patrol_active").toBool(false));
+        st.pick = o.value("pick").toBool(o.value("pick_busy").toBool(false));
+        st.validating = o.value("validating").toBool(false);
+        st.detail = o.value("detail").toString(o.value("status").toString());
+        // Host-only relay — Connected requires odom/obstacles from the dog.
+        emit robotStateReceived(st);
+        return;
+    }
+
+    if (type == QLatin1String("collection")) {
+        CollectionMark m;
+        m.timestampIso = o.value("timestamp_iso").toString();
+        m.label = o.value("label").toString(o.value("type").toString());
+        m.conf = o.value("conf").toDouble(0.0);
+        m.trackId = o.value("track_id").toInt(0);
+        m.x = o.value("x").toDouble(0.0);
+        m.y = o.value("y").toDouble(0.0);
+        m.lat = o.value("lat").toDouble(0.0);
+        m.lon = o.value("lon").toDouble(0.0);
+        emit collectionReceived(m);
+        return;
+    }
+
+    if (type != QLatin1String("obstacles")) {
         ++m_badCount;
         return;
     }
@@ -93,6 +144,7 @@ void RobotLink::handleObstaclesDatagram(const QByteArray &data)
         snap.points.append(QPointF(p.value("x").toDouble(0.0), p.value("y").toDouble(0.0)));
     }
     ++m_obstacleCount;
+    emit linkActivity();
     emit obstaclesReceived(snap);
 }
 
@@ -128,23 +180,28 @@ void RobotLink::handleDatagram(const QByteArray &data)
             s.angleInc = 2.0 * kPi / arr.size();   // assume a full 360 degree sweep
 
         ++m_scanCount;
+        emit linkActivity();
         emit scanReceived(s);
     } else if (type == "odom") {
         ++m_odomCount;
+        emit linkActivity();
         emit odometryReceived(o.value("dx").toDouble(0.0),
                               o.value("dy").toDouble(0.0),
                               o.value("dtheta").toDouble(0.0));
     } else if (type == "odom_pose") {
         ++m_odomCount;
+        emit linkActivity();
         emit odomPoseReceived(o.value("x").toDouble(0.0),
                               o.value("y").toDouble(0.0),
                               o.value("theta").toDouble(0.0));
     } else if (type == "reset") {
+        emit linkActivity();
         emit poseReset(o.value("x").toDouble(0.0),
                        o.value("y").toDouble(0.0),
                        o.value("theta").toDouble(0.0));
     } else if (type == "cmd_vel") {
         ++m_cmdVelCount;
+        emit linkActivity();
         emit cmdVelReceived(o.value("vx").toDouble(0.0),
                             o.value("vy").toDouble(0.0),
                             o.value("vz").toDouble(0.0));

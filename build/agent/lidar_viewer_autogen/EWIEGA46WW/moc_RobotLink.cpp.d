@@ -1,9 +1,13 @@
 /home/tristan/Documents/ECE/lidar_dog/build/agent/lidar_viewer_autogen/EWIEGA46WW/moc_RobotLink.cpp: /home/tristan/Documents/ECE/lidar_dog/RobotLink.h \
   /home/tristan/Documents/ECE/lidar_dog/build/agent/lidar_viewer_autogen/moc_predefs.h \
+  /home/tristan/Documents/ECE/lidar_dog/CollectionSnapshot.h \
+  /home/tristan/Documents/ECE/lidar_dog/DetectionSnapshot.h \
   /home/tristan/Documents/ECE/lidar_dog/LidarScan.h \
   /home/tristan/Documents/ECE/lidar_dog/ObstacleSnapshot.h \
+  /home/tristan/Documents/ECE/lidar_dog/RobotState.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QObject \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QPointF \
+  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QString \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QVector \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/q17memory.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/q20bit.h \

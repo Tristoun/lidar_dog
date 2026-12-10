@@ -1,5 +1,7 @@
 /home/tristan/Documents/ECE/lidar_dog/build/agent/lidar_viewer_autogen/EWIEGA46WW/moc_MainWindow.cpp: /home/tristan/Documents/ECE/lidar_dog/MainWindow.h \
   /home/tristan/Documents/ECE/lidar_dog/build/agent/lidar_viewer_autogen/moc_predefs.h \
+  /home/tristan/Documents/ECE/lidar_dog/CollectionSnapshot.h \
+  /home/tristan/Documents/ECE/lidar_dog/DetectionSnapshot.h \
   /home/tristan/Documents/ECE/lidar_dog/GeoTiles.h \
   /home/tristan/Documents/ECE/lidar_dog/LidarScan.h \
   /home/tristan/Documents/ECE/lidar_dog/MapView.h \
@@ -9,6 +11,8 @@
   /home/tristan/Documents/ECE/lidar_dog/PatrolPath.h \
   /home/tristan/Documents/ECE/lidar_dog/Pose2D.h \
   /home/tristan/Documents/ECE/lidar_dog/RobotLink.h \
+  /home/tristan/Documents/ECE/lidar_dog/RobotState.h \
+  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QElapsedTimer \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QHash \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QObject \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QPointF \
@@ -56,6 +60,7 @@
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qdarwinhelpers.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qdatastream.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qdebug.h \
+  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qelapsedtimer.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qendian.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qexceptionhandling.h \
   /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qflags.h \

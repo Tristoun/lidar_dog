@@ -1,5 +1,7 @@
 /home/tristan/Documents/ECE/lidar_dog/build/agent/lidar_viewer_autogen/EWIEGA46WW/moc_MapView.cpp: /home/tristan/Documents/ECE/lidar_dog/MapView.h \
   /home/tristan/Documents/ECE/lidar_dog/build/agent/lidar_viewer_autogen/moc_predefs.h \
+  /home/tristan/Documents/ECE/lidar_dog/CollectionSnapshot.h \
+  /home/tristan/Documents/ECE/lidar_dog/DetectionSnapshot.h \
   /home/tristan/Documents/ECE/lidar_dog/GeoTiles.h \
   /home/tristan/Documents/ECE/lidar_dog/LidarScan.h \
   /home/tristan/Documents/ECE/lidar_dog/ObstacleSnapshot.h \

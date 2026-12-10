@@ -392,6 +392,11 @@ CMakeFiles/lidar_viewer.dir/MainWindow.cpp.o: \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/qcursor.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/qbitmap.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qtabwidget.h \
+ /home/tristan/Documents/ECE/lidar_dog/CollectionSnapshot.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QString \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QVector \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qvector.h \
+ /home/tristan/Documents/ECE/lidar_dog/DetectionSnapshot.h \
  /home/tristan/Documents/ECE/lidar_dog/MapView.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/QPolygonF \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QWidget \
@@ -403,13 +408,10 @@ CMakeFiles/lidar_viewer.dir/MainWindow.cpp.o: \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QObject \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QRectF \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QSet \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QVector \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qvector.h \
  /home/tristan/Documents/ECE/lidar_dog/LidarScan.h \
  /home/tristan/Documents/ECE/lidar_dog/ObstacleSnapshot.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QPointF \
  /home/tristan/Documents/ECE/lidar_dog/OccupancyMap.h \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QString \
  /home/tristan/Documents/ECE/lidar_dog/Pose2D.h \
  /home/tristan/Documents/ECE/lidar_dog/PathPublisher.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtNetwork/QUdpSocket \
@@ -422,6 +424,26 @@ CMakeFiles/lidar_viewer.dir/MainWindow.cpp.o: \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtNetwork/qhostaddress.h \
  /home/tristan/Documents/ECE/lidar_dog/PatrolPath.h \
  /home/tristan/Documents/ECE/lidar_dog/RobotLink.h \
+ /home/tristan/Documents/ECE/lidar_dog/RobotState.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QElapsedTimer \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qelapsedtimer.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QAbstractItemView \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qabstractitemview.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qabstractscrollarea.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qframe.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qabstractitemmodel.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qitemselectionmodel.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qabstractitemdelegate.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qstyleoption.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qlocale.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qabstractspinbox.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/qvalidator.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qregularexpression.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qslider.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qabstractslider.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qstyle.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qtabbar.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qrubberband.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/QAction \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QButtonGroup \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qbuttongroup.h \
@@ -432,10 +454,6 @@ CMakeFiles/lidar_viewer.dir/MainWindow.cpp.o: \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qdockwidget.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QDoubleSpinBox \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qspinbox.h \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qabstractspinbox.h \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/qvalidator.h \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qregularexpression.h \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qlocale.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QFileDialog \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qfiledialog.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qdir.h \
@@ -477,11 +495,12 @@ CMakeFiles/lidar_viewer.dir/MainWindow.cpp.o: \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qboxlayout.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qgridlayout.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QFrame \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qframe.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QGridLayout \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QGroupBox \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qgroupbox.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QHBoxLayout \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QHeaderView \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qheaderview.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QLabel \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qlabel.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/qpicture.h \
@@ -492,25 +511,43 @@ CMakeFiles/lidar_viewer.dir/MainWindow.cpp.o: \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/qtextformat.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/qpen.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/qtextoption.h \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QMessageBox \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qmessagebox.h \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qdialogbuttonbox.h \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QPushButton \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qpushbutton.h \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QScrollArea \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qscrollarea.h \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qabstractscrollarea.h \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QSignalBlocker \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QSpinBox \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QStatusBar \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qstatusbar.h \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QTime \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QTimer \
- /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qtimer.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QCoreApplication \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qcoreapplication.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qcoreevent.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qbasictimer.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qabstracteventdispatcher.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qeventloop.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qdeadlinetimer.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qnativeinterface.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qcoreapplication_platform.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/QDesktopServices \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtGui/qdesktopservices.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QDir \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QFile \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QFileInfo \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QMessageBox \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qmessagebox.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qdialogbuttonbox.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QProcess \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qprocess.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QPushButton \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qpushbutton.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QScrollArea \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qscrollarea.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QSignalBlocker \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QSpinBox \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QStatusBar \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qstatusbar.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QTabWidget \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QTableWidget \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qtablewidget.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qtableview.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QTableWidgetItem \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QTextStream \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QTime \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QTimer \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/qtimer.h \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QToolBar \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/qtoolbar.h \
+ /home/tristan/Qt/6.12.0/gcc_64/include/QtCore/QUrl \
  /home/tristan/Qt/6.12.0/gcc_64/include/QtWidgets/QVBoxLayout

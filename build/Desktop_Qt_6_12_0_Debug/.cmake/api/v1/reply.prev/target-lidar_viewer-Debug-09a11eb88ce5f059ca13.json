@@ -97,13 +97,13 @@
 			{
 				"command" : 1,
 				"file" : 0,
-				"line" : 52,
+				"line" : 55,
 				"parent" : 0
 			},
 			{
 				"command" : 1,
 				"file" : 0,
-				"line" : 56,
+				"line" : 59,
 				"parent" : 0
 			},
 			{
@@ -849,7 +849,7 @@
 			{
 				"command" : 10,
 				"file" : 0,
-				"line" : 55,
+				"line" : 58,
 				"parent" : 0
 			},
 			{
@@ -1615,21 +1615,24 @@
 				14,
 				16,
 				17,
-				18
+				18,
+				19,
+				20,
+				21
 			]
 		},
 		{
 			"name" : "",
 			"sourceIndexes" : 
 			[
-				19
+				22
 			]
 		},
 		{
 			"name" : "CMake Rules",
 			"sourceIndexes" : 
 			[
-				20
+				23
 			]
 		}
 	],
@@ -1733,6 +1736,21 @@
 		{
 			"backtrace" : 1,
 			"path" : "ObstacleSnapshot.h",
+			"sourceGroupIndex" : 1
+		},
+		{
+			"backtrace" : 1,
+			"path" : "DetectionSnapshot.h",
+			"sourceGroupIndex" : 1
+		},
+		{
+			"backtrace" : 1,
+			"path" : "CollectionSnapshot.h",
+			"sourceGroupIndex" : 1
+		},
+		{
+			"backtrace" : 1,
+			"path" : "RobotState.h",
 			"sourceGroupIndex" : 1
 		},
 		{

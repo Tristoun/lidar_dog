@@ -172,3 +172,44 @@ bool PathPublisher::publish(const QVector<Pose2D> &poses, const QString &frameId
                    .arg(m_seq);
     return true;
 }
+
+bool PathPublisher::sendEstop(const QString &robotHost, quint16 pathUdpPort,
+                              QString *error)
+{
+    auto fail = [&](const QString &msg) {
+        if (error) *error = msg;
+        m_status = msg;
+        return false;
+    };
+
+    const QString host = robotHost.trimmed();
+    if (host.isEmpty())
+        return fail(QStringLiteral("Adresse du robot vide."));
+    if (pathUdpPort == 0)
+        return fail(QStringLiteral("Port UDP path invalide."));
+
+    QJsonObject root;
+    root.insert(QStringLiteral("type"), QStringLiteral("estop"));
+    const QByteArray payload = QJsonDocument(root).toJson(QJsonDocument::Compact);
+
+    const QHostAddress addr(host);
+    if (addr.isNull())
+        return fail(QStringLiteral("IP robot invalide : %1").arg(host));
+
+    const qint64 n = m_udp.writeDatagram(payload, addr, pathUdpPort);
+    if (n < 0)
+        return fail(QStringLiteral("UDP estop échoué : %1").arg(m_udp.errorString()));
+
+    // Also zero teleop port (5015) so manual override stops immediately.
+    QJsonObject teleop;
+    teleop.insert(QStringLiteral("type"), QStringLiteral("teleop"));
+    teleop.insert(QStringLiteral("vx"), 0.0);
+    teleop.insert(QStringLiteral("vy"), 0.0);
+    teleop.insert(QStringLiteral("vz"), 0.0);
+    const QByteArray teleopPayload =
+        QJsonDocument(teleop).toJson(QJsonDocument::Compact);
+    m_udp.writeDatagram(teleopPayload, addr, 5015);
+
+    m_status = QStringLiteral("ESTOP → %1:%2 (+ teleop :5015)").arg(host).arg(pathUdpPort);
+    return true;
+}

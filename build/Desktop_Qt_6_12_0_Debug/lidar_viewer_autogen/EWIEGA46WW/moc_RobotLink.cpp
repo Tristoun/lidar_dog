@@ -59,6 +59,15 @@ template <> constexpr inline auto RobotLink::qt_create_metaobjectdata<qt_meta_ta
         "obstaclesReceived",
         "ObstacleSnapshot",
         "snap",
+        "tracksReceived",
+        "DetectionSnapshot",
+        "robotStateReceived",
+        "RobotState",
+        "state",
+        "collectionReceived",
+        "CollectionMark",
+        "mark",
+        "linkActivity",
         "onReadyRead",
         "onObstaclesReadyRead"
     };
@@ -88,10 +97,24 @@ template <> constexpr inline auto RobotLink::qt_create_metaobjectdata<qt_meta_ta
         QtMocHelpers::SignalData<void(const ObstacleSnapshot &)>(18, 2, QMC::AccessPublic, QMetaType::Void, {{
             { 0x80000000 | 19, 20 },
         }}),
+        // Signal 'tracksReceived'
+        QtMocHelpers::SignalData<void(const DetectionSnapshot &)>(21, 2, QMC::AccessPublic, QMetaType::Void, {{
+            { 0x80000000 | 22, 20 },
+        }}),
+        // Signal 'robotStateReceived'
+        QtMocHelpers::SignalData<void(const RobotState &)>(23, 2, QMC::AccessPublic, QMetaType::Void, {{
+            { 0x80000000 | 24, 25 },
+        }}),
+        // Signal 'collectionReceived'
+        QtMocHelpers::SignalData<void(const CollectionMark &)>(26, 2, QMC::AccessPublic, QMetaType::Void, {{
+            { 0x80000000 | 27, 28 },
+        }}),
+        // Signal 'linkActivity'
+        QtMocHelpers::SignalData<void()>(29, 2, QMC::AccessPublic, QMetaType::Void),
         // Slot 'onReadyRead'
-        QtMocHelpers::SlotData<void()>(21, 2, QMC::AccessPrivate, QMetaType::Void),
+        QtMocHelpers::SlotData<void()>(30, 2, QMC::AccessPrivate, QMetaType::Void),
         // Slot 'onObstaclesReadyRead'
-        QtMocHelpers::SlotData<void()>(22, 2, QMC::AccessPrivate, QMetaType::Void),
+        QtMocHelpers::SlotData<void()>(31, 2, QMC::AccessPrivate, QMetaType::Void),
     };
     QtMocHelpers::UintData qt_properties {
     };
@@ -121,8 +144,12 @@ void RobotLink::qt_static_metacall(QObject *_o, QMetaObject::Call _c, int _id, v
         case 3: _t->poseReset((*reinterpret_cast<std::add_pointer_t<double>>(_a[1])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[2])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[3]))); break;
         case 4: _t->cmdVelReceived((*reinterpret_cast<std::add_pointer_t<double>>(_a[1])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[2])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[3]))); break;
         case 5: _t->obstaclesReceived((*reinterpret_cast<std::add_pointer_t<ObstacleSnapshot>>(_a[1]))); break;
-        case 6: _t->onReadyRead(); break;
-        case 7: _t->onObstaclesReadyRead(); break;
+        case 6: _t->tracksReceived((*reinterpret_cast<std::add_pointer_t<DetectionSnapshot>>(_a[1]))); break;
+        case 7: _t->robotStateReceived((*reinterpret_cast<std::add_pointer_t<RobotState>>(_a[1]))); break;
+        case 8: _t->collectionReceived((*reinterpret_cast<std::add_pointer_t<CollectionMark>>(_a[1]))); break;
+        case 9: _t->linkActivity(); break;
+        case 10: _t->onReadyRead(); break;
+        case 11: _t->onObstaclesReadyRead(); break;
         default: ;
         }
     }
@@ -138,6 +165,14 @@ void RobotLink::qt_static_metacall(QObject *_o, QMetaObject::Call _c, int _id, v
         if (QtMocHelpers::indexOfMethod<void (RobotLink::*)(double , double , double )>(_a, &RobotLink::cmdVelReceived, 4))
             return;
         if (QtMocHelpers::indexOfMethod<void (RobotLink::*)(const ObstacleSnapshot & )>(_a, &RobotLink::obstaclesReceived, 5))
+            return;
+        if (QtMocHelpers::indexOfMethod<void (RobotLink::*)(const DetectionSnapshot & )>(_a, &RobotLink::tracksReceived, 6))
+            return;
+        if (QtMocHelpers::indexOfMethod<void (RobotLink::*)(const RobotState & )>(_a, &RobotLink::robotStateReceived, 7))
+            return;
+        if (QtMocHelpers::indexOfMethod<void (RobotLink::*)(const CollectionMark & )>(_a, &RobotLink::collectionReceived, 8))
+            return;
+        if (QtMocHelpers::indexOfMethod<void (RobotLink::*)()>(_a, &RobotLink::linkActivity, 9))
             return;
     }
 }
@@ -161,14 +196,14 @@ int RobotLink::qt_metacall(QMetaObject::Call _c, int _id, void **_a)
     if (_id < 0)
         return _id;
     if (_c == QMetaObject::InvokeMetaMethod) {
-        if (_id < 8)
+        if (_id < 12)
             qt_static_metacall(this, _c, _id, _a);
-        _id -= 8;
+        _id -= 12;
     }
     if (_c == QMetaObject::RegisterMethodArgumentMetaType) {
-        if (_id < 8)
+        if (_id < 12)
             *reinterpret_cast<QMetaType *>(_a[0]) = QMetaType();
-        _id -= 8;
+        _id -= 12;
     }
     return _id;
 }
@@ -207,5 +242,29 @@ void RobotLink::cmdVelReceived(double _t1, double _t2, double _t3)
 void RobotLink::obstaclesReceived(const ObstacleSnapshot & _t1)
 {
     QMetaObject::activate<void>(this, &staticMetaObject, 5, nullptr, _t1);
+}
+
+// SIGNAL 6
+void RobotLink::tracksReceived(const DetectionSnapshot & _t1)
+{
+    QMetaObject::activate<void>(this, &staticMetaObject, 6, nullptr, _t1);
+}
+
+// SIGNAL 7
+void RobotLink::robotStateReceived(const RobotState & _t1)
+{
+    QMetaObject::activate<void>(this, &staticMetaObject, 7, nullptr, _t1);
+}
+
+// SIGNAL 8
+void RobotLink::collectionReceived(const CollectionMark & _t1)
+{
+    QMetaObject::activate<void>(this, &staticMetaObject, 8, nullptr, _t1);
+}
+
+// SIGNAL 9
+void RobotLink::linkActivity()
+{
+    QMetaObject::activate(this, &staticMetaObject, 9, nullptr);
 }
 QT_WARNING_POP
