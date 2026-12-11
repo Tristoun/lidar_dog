@@ -19,6 +19,7 @@ CSV_FIELDS = [
     "z_odom",
     "lat",
     "lon",
+    "status",  # success | failed
 ]
 
 
@@ -52,6 +53,24 @@ class CollectionLogger:
         if not os.path.isfile(self.csv_path):
             with open(self.csv_path, "w", newline="", encoding="utf-8") as f:
                 csv.DictWriter(f, fieldnames=CSV_FIELDS).writeheader()
+            return
+        # Migrate old CSV without status column
+        try:
+            with open(self.csv_path, newline="", encoding="utf-8") as f:
+                reader = csv.DictReader(f)
+                fields = list(reader.fieldnames or [])
+                rows = list(reader)
+            if "status" in fields:
+                return
+            for row in rows:
+                row.setdefault("status", "success")
+            with open(self.csv_path, "w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=CSV_FIELDS)
+                w.writeheader()
+                for row in rows:
+                    w.writerow({k: row.get(k, "") for k in CSV_FIELDS})
+        except OSError:
+            pass
 
     def _load_existing(self):
         if not os.path.isfile(self.csv_path):
@@ -76,11 +95,17 @@ class CollectionLogger:
         conf: float = 0.0,
         track_id: int = 0,
         when: Optional[float] = None,
+        status: str = "success",
     ) -> Dict[str, Any]:
         import time
 
         now = time.time() if when is None else float(when)
         lat, lon = odom_to_latlon(x, y, self.origin_lat, self.origin_lon)
+        st = str(status or "success").lower()
+        if st in ("ok", "succeed", "true", "1"):
+            st = "success"
+        elif st in ("fail", "failed", "not_succeed", "false", "0"):
+            st = "failed"
         row = {
             "timestamp_iso": datetime.fromtimestamp(now, tz=timezone.utc)
             .astimezone()
@@ -94,6 +119,7 @@ class CollectionLogger:
             "z_odom": "%.3f" % float(z),
             "lat": "%.8f" % lat,
             "lon": "%.8f" % lon,
+            "status": st,
         }
         self.rows.append(row)
         with open(self.csv_path, "a", newline="", encoding="utf-8") as f:
@@ -112,5 +138,6 @@ class CollectionLogger:
             "z": float(row.get("z_odom") or 0),
             "lat": float(row["lat"]),
             "lon": float(row["lon"]),
+            "status": row.get("status") or "success",
             "csv_path": self.csv_path,
         }

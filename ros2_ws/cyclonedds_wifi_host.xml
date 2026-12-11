@@ -10,7 +10,7 @@
   <Domain id="any">
     <General>
       <Interfaces>
-        <NetworkInterface address="10.31.59.183"/>
+        <NetworkInterface address="10.42.0.199"/>
       </Interfaces>
       <AllowMulticast>true</AllowMulticast>
     </General>
@@ -18,7 +18,7 @@
       <ParticipantIndex>auto</ParticipantIndex>
       <MaxAutoParticipantIndex>100</MaxAutoParticipantIndex>
       <Peers>
-        <Peer address="10.31.59.107"/>
+        <Peer address="10.42.0.1"/>
       </Peers>
     </Discovery>
   </Domain>

@@ -210,6 +210,11 @@ bool PathPublisher::sendEstop(const QString &robotHost, quint16 pathUdpPort,
         QJsonDocument(teleop).toJson(QJsonDocument::Compact);
     m_udp.writeDatagram(teleopPayload, addr, 5015);
 
-    m_status = QStringLiteral("ESTOP → %1:%2 (+ teleop :5015)").arg(host).arg(pathUdpPort);
+    // Pick port :5010 → cancel + reset bras HOME
+    m_udp.writeDatagram(payload, addr, 5010);
+
+    m_status = QStringLiteral("ESTOP → %1:%2 (+ teleop :5015, pick :5010)")
+                   .arg(host)
+                   .arg(pathUdpPort);
     return true;
 }

@@ -29,7 +29,7 @@ class PickTrigger(Node):
     def __init__(self):
         super().__init__("go2_pick_trigger")
         p = self.declare_parameter
-        self.robot_ip = str(p("robot_ip", "10.31.59.107").value)
+        self.robot_ip = str(p("robot_ip", "10.42.0.1").value)
         self.robot_port = int(p("robot_udp_port", 5010).value)
         self.status_port = int(p("status_udp_port", 5011).value)
         # Miroir tracks → lidar_viewer Qt (:5013, même socket obstacles UI)
@@ -58,6 +58,14 @@ class PickTrigger(Node):
         self.collections_csv = str(p("collections_csv", default_csv).value)
         self.origin_lat = float(p("geo_origin_lat", 48.8566).value)
         self.origin_lon = float(p("geo_origin_lon", 2.3522).value)
+        # Après grab+recul : vérifier si l'objet est encore visible
+        self.verify_enable = bool(p("verify_enable", True).value)
+        self.verify_settle_sec = float(p("verify_settle_sec", 1.5).value)
+        self.verify_window_sec = float(p("verify_window_sec", 2.5).value)
+        self.verify_match_dist = float(p("verify_match_dist", 0.90).value)
+        self.max_pick_attempts = int(p("max_pick_attempts", 3).value)
+        # Soft-lock breaker si verify_ready sans fin / UDP perdu
+        self.verify_timeout_sec = float(p("verify_timeout_sec", 12.0).value)
 
         self.tracker = DetectionTracker(
             confirm_sec=self.confirm_sec,
@@ -69,7 +77,17 @@ class PickTrigger(Node):
         self._patrol_active = False
         self._sent_track_ids = set()
         self._last_wait_log = 0.0
-        self._pending_collect = None  # dict en attente de sequence_done
+        self._pending_collect = None  # dict en attente de sequence_done / fail
+        self._pick_attempt = 0
+        self._verify_active = False
+        self._verify_t0 = 0.0
+        self._verify_seen = False
+        # track_id → yaw odom au moment du rejected_side_blocked
+        # (on n'essaie plus tant que le cap n'a pas assez changé = autre sens)
+        self._side_block_yaw = {}
+        self._side_block_min_dyaw = float(
+            p("side_block_min_dyaw", 1.2).value
+        )  # ~70°
         self.collections = CollectionLogger(
             self.collections_csv,
             origin_lat=self.origin_lat,
@@ -98,6 +116,7 @@ class PickTrigger(Node):
         self.create_timer(0.1, self._publish_tracks)
         self.create_timer(0.1, self._maybe_validate_hold)
         self.create_timer(0.2, self._maybe_auto_trigger)
+        self.create_timer(0.2, self._maybe_verify)
         self.create_timer(0.2, self._send_gui_state)
         self._last_robot_status = ""
 
@@ -185,9 +204,10 @@ class PickTrigger(Node):
             "z": float(oz),
         }
 
-    def _record_collection(self, reason="sequence_done"):
+    def _record_collection(self, reason="sequence_done", status="success"):
         pending = self._pending_collect
         self._pending_collect = None
+        self._verify_active = False
         if not pending:
             return
         row = self.collections.record(
@@ -197,6 +217,7 @@ class PickTrigger(Node):
             z=pending.get("z", 0.0),
             conf=pending.get("conf", 0.0),
             track_id=pending.get("track_id", 0),
+            status=status,
         )
         payload = self.collections.gui_payload(row)
         payload["reason"] = reason
@@ -206,18 +227,152 @@ class PickTrigger(Node):
         except OSError as exc:
             self.get_logger().warn("UDP collection GUI: %s" % exc)
         self.get_logger().info(
-            "collecté %s @ odom=(%.2f,%.2f) latlon=(%s,%s) → %s"
+            "collecte[%s] %s @ odom=(%.2f,%.2f) → %s"
             % (
+                row["status"],
                 row["type"],
                 float(row["x_odom"]),
                 float(row["y_odom"]),
-                row["lat"],
-                row["lon"],
                 self.collections_csv,
             )
         )
         self.status_pub.publish(
-            String(data="collected %s lat=%s lon=%s" % (row["type"], row["lat"], row["lon"]))
+            String(
+                data="collected[%s] %s lat=%s lon=%s"
+                % (row["status"], row["type"], row["lat"], row["lon"])
+            )
+        )
+
+    def _object_still_visible(self):
+        """True si un track même label est encore près de la pose pending (odom)."""
+        pending = self._pending_collect
+        if not pending:
+            return False
+        tid = int(pending.get("track_id") or 0)
+        label = str(pending.get("label") or "").lower()
+        px = float(pending["x"])
+        py = float(pending["y"])
+        for tr in self.tracker.tracks.values():
+            if not tr.visible:
+                continue
+            if tid and int(tr.track_id) == tid:
+                return True
+            if label and str(tr.label).lower() != label:
+                continue
+            pose = self._collect_pose_from_track(tr)
+            if math.hypot(pose["x"] - px, pose["y"] - py) <= self.verify_match_dist:
+                return True
+        return False
+
+    def _abort_verify_fail(self, reason="verify_failed"):
+        """Fin d'observation → CSV failed + robot fail + reprise patrouille."""
+        tid = getattr(self, "_pending_sent_id", None)
+        if tid is None and self._pending_collect:
+            tid = self._pending_collect.get("track_id")
+        if tid is not None:
+            self._sent_track_ids.add(int(tid))
+        self._send({"type": "verify_result", "result": "fail"})
+        if self._pending_collect:
+            self._record_collection(reason=reason, status="failed")
+        self._verify_active = False
+        self._pick_busy = False
+        self._validate_holding = False
+        self._pending_sent_id = None
+        self._send({"type": "validate_release"})
+        self.get_logger().warn(
+            "observation abandonnée (%s) after %d try — reprise patrouille"
+            % (reason, self._pick_attempt)
+        )
+        self.status_pub.publish(String(data="verify_abort_patrol"))
+
+    def _begin_verify(self):
+        if not self.verify_enable:
+            # Robot attend verify_result — prioriser la suite pick (deposit)
+            self._send({"type": "verify_result", "result": "ok"})
+            return
+        self._verify_active = True
+        self._verify_t0 = time.monotonic()
+        self._verify_seen = False
+        self._pick_busy = True  # prioriser pick : bloque validate/auto
+        self.get_logger().info(
+            "verify start attempt=%d settle=%.1fs window=%.1fs"
+            % (self._pick_attempt, self.verify_settle_sec, self.verify_window_sec)
+        )
+        self.status_pub.publish(String(data="verifying"))
+
+    def _maybe_verify(self):
+        if not self._verify_active:
+            return
+        elapsed = time.monotonic() - self._verify_t0
+        # Watchdog : soft-lock si la fenêtre ne se termine jamais / UDP mort
+        if self.verify_timeout_sec > 0.0 and elapsed >= self.verify_timeout_sec:
+            self._abort_verify_fail(reason="verify_timeout")
+            return
+        if elapsed < self.verify_settle_sec:
+            return
+        if self._object_still_visible():
+            self._verify_seen = True
+        if elapsed < self.verify_settle_sec + self.verify_window_sec:
+            return
+        # Fenêtre terminée
+        self._verify_active = False
+        if self._verify_seen:
+            if self._pick_attempt >= self.max_pick_attempts:
+                self._abort_verify_fail(reason="verify_failed_max")
+            else:
+                self.get_logger().info(
+                    "verify RETRY — objet encore visible (attempt %d→%d)"
+                    % (self._pick_attempt, self._pick_attempt + 1)
+                )
+                self._pick_attempt += 1
+                self._pick_busy = True
+                self._send({"type": "verify_result", "result": "retry"})
+        else:
+            # Observation OK → prioriser la fin de pick (deposit)
+            self.get_logger().info("verify OK — objet disparu → deposit")
+            self._pick_busy = True
+            self._send({"type": "verify_result", "result": "ok"})
+
+    def _yaw_now(self):
+        pose = self.tracker.robot_pose
+        if pose is None:
+            return None
+        return float(pose[2])
+
+    def _side_block_active(self, track_id):
+        """True si ce track a été refusé pour place latérale et le cap n'a pas assez tourné."""
+        tid = int(track_id)
+        if tid not in self._side_block_yaw:
+            return False
+        yaw = self._yaw_now()
+        if yaw is None:
+            return True
+        blocked_yaw = self._side_block_yaw[tid]
+        dyaw = abs(math.atan2(math.sin(yaw - blocked_yaw), math.cos(yaw - blocked_yaw)))
+        if dyaw >= self._side_block_min_dyaw:
+            del self._side_block_yaw[tid]
+            self.get_logger().info(
+                "side_block cleared track=%d dyaw=%.0f° — nouvel essai possible"
+                % (tid, math.degrees(dyaw))
+            )
+            return False
+        return True
+
+    def _note_side_blocked(self, track_id=None):
+        tid = track_id
+        if tid is None:
+            tid = getattr(self, "_pending_sent_id", None)
+        if tid is None and self._pending_collect:
+            tid = self._pending_collect.get("track_id")
+        if tid is None:
+            return
+        yaw = self._yaw_now()
+        if yaw is None:
+            yaw = 0.0
+        self._side_block_yaw[int(tid)] = float(yaw)
+        self.get_logger().info(
+            "side_block track=%d yaw=%.0f° — attend autre sens (≥%.0f°)"
+            % (int(tid), math.degrees(yaw), math.degrees(self._side_block_min_dyaw))
         )
 
     def _fire_pick(self, track, reason="manual"):
@@ -227,10 +382,29 @@ class PickTrigger(Node):
             )
             self.status_pub.publish(String(data="rejected_no_patrol"))
             return
+        if self._side_block_active(track.track_id):
+            # Ne pas rester en hold : reprendre la patrouille tout de suite
+            if self._validate_holding or self._pick_busy:
+                self._send({"type": "validate_release"})
+                self._validate_holding = False
+                self._pick_busy = False
+            now = time.monotonic()
+            if now - self._last_wait_log >= 3.0:
+                self._last_wait_log = now
+                self.get_logger().info(
+                    "pick différé track=%d — reprise patrouille (autre sens)"
+                    % track.track_id
+                )
+                self.status_pub.publish(
+                    String(data="wait_other_side id=%d" % track.track_id)
+                )
+            return
         payload = self.tracker.pick_payload(track)
         self._send(payload)
         self._pick_busy = True
         self._validate_holding = False  # pick prend le relais du hold
+        self._verify_active = False
+        self._pick_attempt = 1
         # _sent_track_ids rempli seulement quand le robot accepte (approaching)
         self._pending_sent_id = int(track.track_id)
         _bx, _by, dist = self._track_base_xy(track)
@@ -265,8 +439,8 @@ class PickTrigger(Node):
                 self._send({"type": "validate_release"})
                 self._validate_holding = False
             return
-        # Vrai pick en cours : ne pas toucher au hold
-        if self._pick_busy:
+        # Pick / verify prioritaire : ne pas relancer une observation validate
+        if self._pick_busy or self._verify_active:
             return
 
         pending_visible = [
@@ -584,10 +758,39 @@ class PickTrigger(Node):
                 self.get_logger().info("[robot] %s" % text)
                 low = text.lower()
                 if low.startswith("sequence_done"):
-                    self._record_collection(reason="sequence_done")
+                    self._record_collection(
+                        reason="sequence_done", status="success"
+                    )
                     self._pick_busy = False
                     self._validate_holding = False
+                    self._verify_active = False
                     self._pending_sent_id = None
+                elif low.startswith("verify_ready") or low.startswith("grab_done"):
+                    # Robot debout + reculé → fenêtre de re-détection
+                    self._pick_busy = True
+                    self._validate_holding = False
+                    self._begin_verify()
+                elif low.startswith("pick_failed") or low.startswith(
+                    "verify_fail"
+                ) or low.startswith("verify_timeout"):
+                    if self._pending_collect:
+                        self._record_collection(
+                            reason="pick_failed", status="failed"
+                        )
+                    self._pick_busy = False
+                    self._validate_holding = False
+                    self._verify_active = False
+                    self._pending_sent_id = None
+                    self._send({"type": "validate_release"})
+                elif low.startswith("rejected_side_blocked"):
+                    self._note_side_blocked()
+                    self._pending_collect = None
+                    self._pick_busy = False
+                    self._validate_holding = False
+                    self._verify_active = False
+                    self._pending_sent_id = None
+                    # S'assurer que le robot relâche aussi le hold patrouille
+                    self._send({"type": "validate_release"})
                 elif low.startswith(
                     (
                         "sequence_exit",
@@ -596,15 +799,29 @@ class PickTrigger(Node):
                         "idle",
                         "canceled",
                         "validate_failed",
+                        "timeout",
+                        "odom_lost",
                         "rejected_",
                     )
                 ):
                     self._pending_collect = None
                     self._pick_busy = False
                     self._validate_holding = False
+                    self._verify_active = False
                     self._pending_sent_id = None
+                    if low.startswith(("timeout", "odom_lost", "canceled", "rejected_")):
+                        self._send({"type": "validate_release"})
                 elif low.startswith(
-                    ("approaching", "approach_done", "sequence_start", "busy")
+                    (
+                        "approaching",
+                        "approach_done",
+                        "sequence_start",
+                        "sequence_grab",
+                        "sequence_deposit",
+                        "verify_backoff",
+                        "verify_retry",
+                        "busy",
+                    )
                 ):
                     self._pick_busy = True
                     self._validate_holding = False
@@ -612,7 +829,7 @@ class PickTrigger(Node):
                     if tid is not None:
                         self._sent_track_ids.add(int(tid))
                         self._pending_sent_id = None
-                elif low.startswith("validating"):
+                elif low.startswith("validating") or low.startswith("verifying"):
                     self._validate_holding = True
 
     def destroy_node(self):

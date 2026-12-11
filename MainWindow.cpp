@@ -126,7 +126,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     m_estopBtn = new QPushButton(QStringLiteral("ARRÊT D'URGENCE"));
     m_estopBtn->setObjectName("estopButton");
     m_estopBtn->setToolTip(QStringLiteral(
-        "Envoie estop UDP au path_follower (coupe path + stop_move)."));
+        "Arrêt d'urgence : stop + chien accroupi + reset bras, reste figé."));
     m_estopBtn->setStyleSheet(QStringLiteral(
         "QPushButton#estopButton {"
         "  background: #dc2626; color: #fff; font-weight: 800;"
@@ -337,7 +337,7 @@ void MainWindow::buildPatrolDock()
     m_pathLabel->setWordWrap(true);
     rosLay->addWidget(m_pathLabel);
 
-    m_robotHostEdit = new QLineEdit(QStringLiteral("10.31.59.107"));
+    m_robotHostEdit = new QLineEdit(QStringLiteral("10.42.0.1"));
     m_pathPortSpin = new QSpinBox;
     m_pathPortSpin->setRange(1, 65535);
     m_pathPortSpin->setValue(5006);
@@ -589,9 +589,11 @@ void MainWindow::onRobotState(const RobotState &state)
 void MainWindow::onCollection(const CollectionMark &mark)
 {
     m_view->addCollection(mark);
-    const QString line = QStringLiteral("%1 · %2 · (%3, %4) · %5, %6")
+    const QString line = QStringLiteral("%1 · %2 · %3 · (%4, %5) · %6, %7")
                              .arg(mark.timestampIso)
                              .arg(mark.label)
+                             .arg(mark.status.isEmpty() ? QStringLiteral("success")
+                                                       : mark.status)
                              .arg(mark.x, 0, 'f', 2)
                              .arg(mark.y, 0, 'f', 2)
                              .arg(mark.lat, 0, 'f', 5)
@@ -609,7 +611,8 @@ void MainWindow::onCollection(const CollectionMark &mark)
     }
     reloadCollectionsTable();
     statusBar()->showMessage(
-        QStringLiteral("Collecté %1 · lat=%2 lon=%3")
+        QStringLiteral("Collecte [%1] %2 · lat=%3 lon=%4")
+            .arg(mark.status.isEmpty() ? QStringLiteral("success") : mark.status)
             .arg(mark.label)
             .arg(mark.lat, 0, 'f', 6)
             .arg(mark.lon, 0, 'f', 6),
@@ -633,10 +636,11 @@ void MainWindow::buildCollectionsTab(QWidget *parentTab)
     lay->addWidget(m_collectCountLabel);
 
     m_collectTable = new QTableWidget;
-    m_collectTable->setColumnCount(8);
+    m_collectTable->setColumnCount(9);
     m_collectTable->setHorizontalHeaderLabels({
         QStringLiteral("Horodatage"),
         QStringLiteral("Type"),
+        QStringLiteral("Status"),
         QStringLiteral("Conf"),
         QStringLiteral("Track"),
         QStringLiteral("x"),
@@ -706,19 +710,23 @@ void MainWindow::reloadCollectionsTable()
         m_collectTable->insertRow(r);
         auto put = [&](int c, const QString &text) {
             auto *item = new QTableWidgetItem(text);
-            if (c >= 2 && c <= 7)
+            if (c >= 3 && c <= 8)
                 item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
             m_collectTable->setItem(r, c, item);
         };
-        // timestamp_iso,unix_time,type,conf,track_id,x_odom,y_odom,z_odom,lat,lon
+        // timestamp_iso,unix_time,type,conf,track_id,x_odom,y_odom,z_odom,lat,lon[,status]
+        const QString status = cols.size() >= 11
+                                   ? cols.value(10)
+                                   : QStringLiteral("success");
         put(0, cols.value(0));
         put(1, cols.value(2));
-        put(2, cols.value(3));
-        put(3, cols.value(4));
-        put(4, cols.value(5));
-        put(5, cols.value(6));
-        put(6, cols.value(8));
-        put(7, cols.value(9));
+        put(2, status);
+        put(3, cols.value(3));
+        put(4, cols.value(4));
+        put(5, cols.value(5));
+        put(6, cols.value(6));
+        put(7, cols.value(8));
+        put(8, cols.value(9));
         ++rows;
     }
     f.close();
@@ -857,7 +865,10 @@ void MainWindow::onEmergencyStop()
     m_robotDetail = QStringLiteral("estop");
     refreshRobotStateBadge();
     statusBar()->showMessage(
-        QStringLiteral("ARRÊT D'URGENCE envoyé → %1:%2").arg(host).arg(port), 5000);
+        QStringLiteral("ARRÊT D'URGENCE → sit + reset bras · %1:%2")
+            .arg(host)
+            .arg(port),
+        5000);
     if (m_rosLabel)
         m_rosLabel->setText(m_ros.status());
 }

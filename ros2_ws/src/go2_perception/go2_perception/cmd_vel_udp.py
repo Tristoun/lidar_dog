@@ -26,7 +26,7 @@ class CmdVelUdp(Node):
         p = self.declare_parameter
         self.listen_port = int(p("udp_port", 5014).value)
         self.feedback_topic = str(p("cmd_vel_topic", "/go2/cmd_vel").value)
-        self.robot_ip = str(p("robot_ip", "10.31.59.107").value)
+        self.robot_ip = str(p("robot_ip", "10.42.0.1").value)
         self.teleop_udp_port = int(p("teleop_udp_port", 5015).value)
         self.forward_teleop = bool(p("forward_teleop", True).value)
 

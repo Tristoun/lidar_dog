@@ -26,7 +26,7 @@ public:
                  const QString &rosTopic, const QString &robotHost, quint16 udpPort,
                  QString *error = nullptr);
 
-    /** UDP type=estop → path_follower : clear path + stop_move. */
+    /** UDP type=estop → path (sit+figé) + teleop :5015 + pick :5010 (reset bras). */
     bool sendEstop(const QString &robotHost, quint16 pathUdpPort,
                    QString *error = nullptr);
 

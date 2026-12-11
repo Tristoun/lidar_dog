@@ -11,6 +11,7 @@ struct CollectionMark {
     double y = 0.0;
     double lat = 0.0;
     double lon = 0.0;
+    QString status = QStringLiteral("success");  // success | failed
 };
 
 struct CollectionSnapshot {

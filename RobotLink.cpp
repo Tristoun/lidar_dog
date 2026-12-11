@@ -121,6 +121,7 @@ void RobotLink::handleObstaclesDatagram(const QByteArray &data)
         m.y = o.value("y").toDouble(0.0);
         m.lat = o.value("lat").toDouble(0.0);
         m.lon = o.value("lon").toDouble(0.0);
+        m.status = o.value("status").toString(QStringLiteral("success"));
         emit collectionReceived(m);
         return;
     }

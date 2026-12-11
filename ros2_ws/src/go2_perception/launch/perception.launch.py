@@ -29,7 +29,7 @@ ENABLE_CMD_VEL = "true"     # UDP :5014 → /cmd_vel
 ENABLE_FOXGLOVE = "false"
 # ---------------------------------------------------------------------------
 # IP (à changer si besoin) — aussi dans cyclonedds_wifi_host.xml + robot Jetson
-ROBOT_IP = "10.31.59.107"
+ROBOT_IP = "10.42.0.1"  # Jetson hotspot go2_wifi
 # ---------------------------------------------------------------------------
 
 
@@ -158,6 +158,13 @@ def generate_launch_description():
                 "auto_trigger": True,
                 "auto_trigger_dist": 1.0,
                 "auto_trigger_min_dist": 0.10,
+                # Après grab+recul : re-détecte l'objet (disparu=OK, sinon retry≤3)
+                "verify_enable": True,
+                "verify_settle_sec": 1.5,
+                "verify_window_sec": 2.5,
+                "verify_match_dist": 0.90,
+                "max_pick_attempts": 3,
+                "verify_timeout_sec": 12.0,
             }],
         ),
         # Jetson go2_obstacles → UDP :5012 (évite DDS Foxy↔Jazzy)
