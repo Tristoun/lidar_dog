@@ -126,7 +126,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     m_estopBtn = new QPushButton(QStringLiteral("ARRÊT D'URGENCE"));
     m_estopBtn->setObjectName("estopButton");
     m_estopBtn->setToolTip(QStringLiteral(
-        "Arrêt d'urgence : stop + chien accroupi + reset bras, reste figé."));
+        "Arrêt d'urgence : stop + chien couché (StandDown) + reset bras, figé. "
+        "Aussi auto si perte de lien PC."));
     m_estopBtn->setStyleSheet(QStringLiteral(
         "QPushButton#estopButton {"
         "  background: #dc2626; color: #fff; font-weight: 800;"
@@ -790,6 +791,47 @@ void MainWindow::onOpenCollectionsMap()
     QDesktopServices::openUrl(QUrl::fromLocalFile(out));
 }
 
+void MainWindow::sendRobotHeartbeat()
+{
+    if (!m_listenAction || !m_listenAction->isChecked())
+        return;
+    const QString host = m_robotHostEdit
+        ? m_robotHostEdit->text().trimmed()
+        : QStringLiteral("10.42.0.1");
+    const quint16 port = m_pathPortSpin
+        ? static_cast<quint16>(m_pathPortSpin->value())
+        : static_cast<quint16>(5006);
+    m_ros.sendHeartbeat(host, port, nullptr);
+}
+
+void MainWindow::maybeEstopOnDisconnect(bool robotLive)
+{
+    if (robotLive) {
+        m_wasRobotLive = true;
+        m_disconnectEstopSent = false;
+        return;
+    }
+    if (!m_wasRobotLive || m_disconnectEstopSent)
+        return;
+    m_disconnectEstopSent = true;
+    // Best-effort : si le lien est déjà mort l'UDP peut échouer — le watchdog
+    // robot (pc_watchdog) déclenche aussi StandDown côté Jetson.
+    QString err;
+    const QString host = m_robotHostEdit
+        ? m_robotHostEdit->text().trimmed()
+        : QStringLiteral("10.42.0.1");
+    const quint16 port = m_pathPortSpin
+        ? static_cast<quint16>(m_pathPortSpin->value())
+        : static_cast<quint16>(5006);
+    m_ros.sendEstop(host, port, &err);
+    m_patrolActive = false;
+    m_pickActive = false;
+    m_robotDetail = QStringLiteral("estop_link_lost");
+    statusBar()->showMessage(
+        QStringLiteral("Lien robot perdu → ARRÊT D'URGENCE (couché + reset bras)"),
+        5000);
+}
+
 void MainWindow::refreshRobotStateBadge()
 {
     if (!m_robotStateBadge)
@@ -798,6 +840,7 @@ void MainWindow::refreshRobotStateBadge()
     // Connected = odom/obstacles from Jetson only (not host pick_trigger tracks).
     const bool robotLive =
         m_linkSeen && m_linkAge.isValid() && m_linkAge.elapsed() <= kDisconnectMs;
+    maybeEstopOnDisconnect(robotLive);
 
     RobotUiState ui = RobotUiState::Disconnected;
     if (robotLive) {
@@ -865,7 +908,7 @@ void MainWindow::onEmergencyStop()
     m_robotDetail = QStringLiteral("estop");
     refreshRobotStateBadge();
     statusBar()->showMessage(
-        QStringLiteral("ARRÊT D'URGENCE → sit + reset bras · %1:%2")
+        QStringLiteral("ARRÊT D'URGENCE → StandDown + reset bras · %1:%2")
             .arg(host)
             .arg(port),
         5000);
@@ -1006,6 +1049,7 @@ void MainWindow::updateStatus()
               .arg(m_link.obstaclesPort())
               .arg(m_view->obstacleCount())
         : QStringLiteral("obst off");
+    sendRobotHeartbeat();
     refreshRobotStateBadge();
 
     const QString det = m_view->detectionCount() > 0

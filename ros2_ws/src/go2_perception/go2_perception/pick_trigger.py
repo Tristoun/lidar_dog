@@ -63,9 +63,11 @@ class PickTrigger(Node):
         self.verify_settle_sec = float(p("verify_settle_sec", 1.5).value)
         self.verify_window_sec = float(p("verify_window_sec", 2.5).value)
         self.verify_match_dist = float(p("verify_match_dist", 0.90).value)
-        self.max_pick_attempts = int(p("max_pick_attempts", 3).value)
+        self.max_pick_attempts = int(p("max_pick_attempts", 2).value)
         # Soft-lock breaker si verify_ready sans fin / UDP perdu
         self.verify_timeout_sec = float(p("verify_timeout_sec", 12.0).value)
+        # Objets failed (2ᵉ tentative) : ne pas relancer la boucle au même endroit
+        self.failed_match_dist = float(p("failed_match_dist", 0.80).value)
 
         self.tracker = DetectionTracker(
             confirm_sec=self.confirm_sec,
@@ -76,6 +78,7 @@ class PickTrigger(Node):
         self._validate_holding = False
         self._patrol_active = False
         self._sent_track_ids = set()
+        self._failed_xy = []  # [(x_odom, y_odom), ...] pick failed → blacklist
         self._last_wait_log = 0.0
         self._pending_collect = None  # dict en attente de sequence_done / fail
         self._pick_attempt = 0
@@ -264,15 +267,46 @@ class PickTrigger(Node):
                 return True
         return False
 
-    def _abort_verify_fail(self, reason="verify_failed"):
-        """Fin d'observation → CSV failed + robot fail + reprise patrouille."""
+    def _remember_failed_object(self, pending=None):
+        """Blacklist track + pose odom pour ne pas retenter le même objet."""
+        pending = pending or self._pending_collect
         tid = getattr(self, "_pending_sent_id", None)
-        if tid is None and self._pending_collect:
-            tid = self._pending_collect.get("track_id")
+        if tid is None and pending:
+            tid = pending.get("track_id")
         if tid is not None:
             self._sent_track_ids.add(int(tid))
+        if pending:
+            try:
+                fx = float(pending["x"])
+                fy = float(pending["y"])
+                self._failed_xy.append((fx, fy))
+                self.get_logger().info(
+                    "failed_object saved @ (%.2f,%.2f) track=%s — skip futurs picks"
+                    % (fx, fy, tid)
+                )
+            except (KeyError, TypeError, ValueError):
+                pass
+
+    def _is_failed_object(self, track):
+        if int(track.track_id) in self._sent_track_ids:
+            return True
+        if not self._failed_xy:
+            return False
+        pose = self._collect_pose_from_track(track)
+        px, py = float(pose["x"]), float(pose["y"])
+        for fx, fy in self._failed_xy:
+            if math.hypot(px - fx, py - fy) <= self.failed_match_dist:
+                return True
+        return False
+
+    def _abort_verify_fail(self, reason="verify_failed"):
+        """Fin d'observation → CSV failed + blacklist objet + reprise patrouille."""
+        pending = self._pending_collect
+        self._remember_failed_object(pending)
         self._send({"type": "verify_result", "result": "fail"})
-        if self._pending_collect:
+        if pending:
+            # _record_collection clear pending — reposer brièvement
+            self._pending_collect = pending
             self._record_collection(reason=reason, status="failed")
         self._verify_active = False
         self._pick_busy = False
@@ -280,7 +314,7 @@ class PickTrigger(Node):
         self._pending_sent_id = None
         self._send({"type": "validate_release"})
         self.get_logger().warn(
-            "observation abandonnée (%s) after %d try — reprise patrouille"
+            "observation abandonnée (%s) after %d try — objet mémorisé, patrouille"
             % (reason, self._pick_attempt)
         )
         self.status_pub.publish(String(data="verify_abort_patrol"))
@@ -381,6 +415,18 @@ class PickTrigger(Node):
                 "pick ignoré — patrouille inactive (track=%d)" % track.track_id
             )
             self.status_pub.publish(String(data="rejected_no_patrol"))
+            return
+        if self._is_failed_object(track):
+            now = time.monotonic()
+            if now - self._last_wait_log >= 3.0:
+                self._last_wait_log = now
+                self.get_logger().info(
+                    "pick ignoré track=%d — objet déjà failed (blacklist)"
+                    % track.track_id
+                )
+                self.status_pub.publish(
+                    String(data="skip_failed_object id=%d" % track.track_id)
+                )
             return
         if self._side_block_active(track.track_id):
             # Ne pas rester en hold : reprendre la patrouille tout de suite
@@ -774,6 +820,7 @@ class PickTrigger(Node):
                     "verify_fail"
                 ) or low.startswith("verify_timeout"):
                     if self._pending_collect:
+                        self._remember_failed_object(self._pending_collect)
                         self._record_collection(
                             reason="pick_failed", status="failed"
                         )

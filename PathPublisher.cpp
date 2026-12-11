@@ -218,3 +218,26 @@ bool PathPublisher::sendEstop(const QString &robotHost, quint16 pathUdpPort,
                    .arg(pathUdpPort);
     return true;
 }
+
+bool PathPublisher::sendHeartbeat(const QString &robotHost, quint16 pathUdpPort,
+                                  QString *error)
+{
+    auto fail = [&](const QString &msg) {
+        if (error)
+            *error = msg;
+        return false;
+    };
+    const QString host = robotHost.trimmed();
+    if (host.isEmpty() || pathUdpPort == 0)
+        return fail(QStringLiteral("heartbeat: host/port invalide"));
+    const QHostAddress addr(host);
+    if (addr.isNull())
+        return fail(QStringLiteral("heartbeat: IP invalide"));
+
+    QJsonObject root;
+    root.insert(QStringLiteral("type"), QStringLiteral("heartbeat"));
+    const QByteArray payload = QJsonDocument(root).toJson(QJsonDocument::Compact);
+    if (m_udp.writeDatagram(payload, addr, pathUdpPort) < 0)
+        return fail(m_udp.errorString());
+    return true;
+}

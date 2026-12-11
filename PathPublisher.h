@@ -26,9 +26,13 @@ public:
                  const QString &rosTopic, const QString &robotHost, quint16 udpPort,
                  QString *error = nullptr);
 
-    /** UDP type=estop → path (sit+figé) + teleop :5015 + pick :5010 (reset bras). */
+    /** UDP type=estop → path (StandDown+figé) + teleop :5015 + pick :5010 (reset bras). */
     bool sendEstop(const QString &robotHost, quint16 pathUdpPort,
                    QString *error = nullptr);
+
+    /** Keepalive PC→robot (watchdog link-loss côté Jetson). */
+    bool sendHeartbeat(const QString &robotHost, quint16 pathUdpPort,
+                       QString *error = nullptr);
 
 private:
     struct Impl;

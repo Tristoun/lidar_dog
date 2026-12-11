@@ -158,13 +158,14 @@ def generate_launch_description():
                 "auto_trigger": True,
                 "auto_trigger_dist": 1.0,
                 "auto_trigger_min_dist": 0.10,
-                # Après grab+recul : re-détecte l'objet (disparu=OK, sinon retry≤3)
+                # Après grab+recul : re-détecte (disparu=OK, sinon retry≤2 puis blacklist)
                 "verify_enable": True,
                 "verify_settle_sec": 1.5,
                 "verify_window_sec": 2.5,
                 "verify_match_dist": 0.90,
-                "max_pick_attempts": 3,
+                "max_pick_attempts": 2,
                 "verify_timeout_sec": 12.0,
+                "failed_match_dist": 0.80,
             }],
         ),
         # Jetson go2_obstacles → UDP :5012 (évite DDS Foxy↔Jazzy)

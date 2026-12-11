@@ -67,6 +67,8 @@ private:
     void refreshZoneLabel();
     void setMapUiEnabled(bool on);
     void refreshRobotStateBadge();
+    void sendRobotHeartbeat();
+    void maybeEstopOnDisconnect(bool robotLive);
 
     enum class RobotUiState { Disconnected, Connected, Patrouille, PickUp };
 
@@ -116,6 +118,8 @@ private:
     bool m_linkSeen = false;
     bool m_patrolActive = false;
     bool m_pickActive = false;
+    bool m_wasRobotLive = false;
+    bool m_disconnectEstopSent = false;
     QString m_robotDetail;
     static constexpr qint64 kDisconnectMs = 2500;
 };
