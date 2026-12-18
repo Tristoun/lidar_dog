@@ -122,6 +122,7 @@ class PickTrigger(Node):
         self.create_timer(0.2, self._maybe_verify)
         self.create_timer(0.2, self._send_gui_state)
         self._last_robot_status = ""
+        self._estop_latched = False
 
         self.get_logger().info(
             "trigger /go2/pick_sequence → UDP %s:%d · /go2/arm_reset → home · "
@@ -729,23 +730,34 @@ class PickTrigger(Node):
             pass
 
     def _send_gui_state(self):
-        """État robot → lidar_viewer (Connected / Patrouille / Pick up)."""
+        """État robot → lidar_viewer (Connected / Patrouille / Pick up / ESTOP)."""
         if not self.gui_ip or self.gui_port <= 0:
             return
-        pick = bool(self._pick_busy or self._validate_holding)
-        if pick:
+        detail = self._last_robot_status or ""
+        # Ne PAS re-latch depuis un vieux detail : sinon estop_link_lost
+        # reste affiché même après stand_recover / robot_ready.
+        estop = bool(self._estop_latched)
+        pick = bool(self._pick_busy or self._validate_holding) and not estop
+        if estop:
+            mode = "estop"
+            if not detail.lower().startswith("estop"):
+                detail = detail or "estop"
+        elif pick:
             mode = "pick"
         elif self._patrol_active:
             mode = "patrol"
         else:
             mode = "idle"
+            if detail.lower().startswith("estop"):
+                detail = "connected"
         payload = {
             "type": "robot_state",
-            "patrol": bool(self._patrol_active),
-            "pick": bool(self._pick_busy),
-            "validating": bool(self._validate_holding),
+            "patrol": bool(self._patrol_active) and not estop,
+            "pick": bool(self._pick_busy) and not estop,
+            "validating": bool(self._validate_holding) and not estop,
+            "estop": bool(estop),
             "mode": mode,
-            "detail": self._last_robot_status or mode,
+            "detail": detail or mode,
         }
         try:
             raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
@@ -793,6 +805,11 @@ class PickTrigger(Node):
                 continue
             if typ == "patrol_active":
                 self._patrol_active = bool(obj.get("active"))
+                if self._patrol_active:
+                    # Nouveau path accepté côté robot = fin d'ESTOP
+                    self._estop_latched = False
+                    if str(self._last_robot_status).lower().startswith("estop"):
+                        self._last_robot_status = "patrol"
                 self.get_logger().info(
                     "patrol_active=%s (UDP)" % self._patrol_active
                 )
@@ -803,7 +820,23 @@ class PickTrigger(Node):
                 self.status_pub.publish(String(data=text))
                 self.get_logger().info("[robot] %s" % text)
                 low = text.lower()
-                if low.startswith("sequence_done"):
+                if low.startswith("estop") or low.startswith("rejected_no_sensors"):
+                    self._estop_latched = True
+                    self._pick_busy = False
+                    self._validate_holding = False
+                    self._verify_active = False
+                    self._pending_sent_id = None
+                elif low in (
+                    "stand_recover",
+                    "estop_clear",
+                    "connected",
+                    "idle",
+                    "path_done",
+                    "robot_ready",
+                ) or low.startswith("resume_") or low.startswith("path_loaded"):
+                    self._estop_latched = False
+                    self.get_logger().info("ESTOP latch cleared (%s)" % low)
+                elif low.startswith("sequence_done"):
                     self._record_collection(
                         reason="sequence_done", status="success"
                     )

@@ -583,6 +583,8 @@ void MainWindow::onRobotState(const RobotState &state)
 {
     m_patrolActive = state.patrol;
     m_pickActive = state.pick || state.validating;
+    // Champ estop explicite : permet ESTOP → Connected (ne pas coller sur detail)
+    m_estopActive = state.estop;
     m_robotDetail = state.detail;
     refreshRobotStateBadge();
 }
@@ -809,6 +811,16 @@ void MainWindow::maybeEstopOnDisconnect(bool robotLive)
     if (robotLive) {
         m_wasRobotLive = true;
         m_disconnectEstopSent = false;
+        // Lien de retour : ne pas rester collé sur le badge ESTOP local
+        // (le prochain robot_state remettra estop=true si le robot est encore figé).
+        if (m_estopActive
+            && m_robotDetail.startsWith(QStringLiteral("estop_link_lost"),
+                                       Qt::CaseInsensitive)) {
+            m_estopActive = false;
+            if (m_robotDetail.startsWith(QStringLiteral("estop_link_lost"),
+                                        Qt::CaseInsensitive))
+                m_robotDetail.clear();
+        }
         return;
     }
     if (!m_wasRobotLive || m_disconnectEstopSent)
@@ -826,7 +838,9 @@ void MainWindow::maybeEstopOnDisconnect(bool robotLive)
     m_ros.sendEstop(host, port, &err);
     m_patrolActive = false;
     m_pickActive = false;
+    m_estopActive = true;
     m_robotDetail = QStringLiteral("estop_link_lost");
+    refreshRobotStateBadge();
     statusBar()->showMessage(
         QStringLiteral("Lien robot perdu → ARRÊT D'URGENCE (couché + reset bras)"),
         5000);
@@ -842,8 +856,11 @@ void MainWindow::refreshRobotStateBadge()
         m_linkSeen && m_linkAge.isValid() && m_linkAge.elapsed() <= kDisconnectMs;
     maybeEstopOnDisconnect(robotLive);
 
+    // ESTOP prioritaire même si odom coupe après StandDown
     RobotUiState ui = RobotUiState::Disconnected;
-    if (robotLive) {
+    if (m_estopActive) {
+        ui = RobotUiState::Estop;
+    } else if (robotLive) {
         if (m_pickActive)
             ui = RobotUiState::PickUp;
         else if (m_patrolActive)
@@ -871,6 +888,10 @@ void MainWindow::refreshRobotStateBadge()
         text = QStringLiteral("Pick up");
         bg = QStringLiteral("#ea580c");
         break;
+    case RobotUiState::Estop:
+        text = QStringLiteral("Arrêt d'urgence");
+        bg = QStringLiteral("#dc2626");
+        break;
     }
 
     m_robotStateBadge->setText(QStringLiteral(" %1 ").arg(text));
@@ -895,7 +916,7 @@ void MainWindow::onEmergencyStop()
     QString err;
     const QString host = m_robotHostEdit
         ? m_robotHostEdit->text().trimmed()
-        : QStringLiteral("10.31.59.107");
+        : QStringLiteral("10.42.0.1");
     const quint16 port = m_pathPortSpin
         ? static_cast<quint16>(m_pathPortSpin->value())
         : static_cast<quint16>(5006);
@@ -905,6 +926,7 @@ void MainWindow::onEmergencyStop()
     }
     m_patrolActive = false;
     m_pickActive = false;
+    m_estopActive = true;
     m_robotDetail = QStringLiteral("estop");
     refreshRobotStateBadge();
     statusBar()->showMessage(
@@ -1034,6 +1056,11 @@ void MainWindow::onSendPath()
         QMessageBox::warning(this, QStringLiteral("Envoi path"), err);
         return;
     }
+    // Nouveau path = reprise après ESTOP côté robot
+    m_estopActive = false;
+    if (m_robotDetail.startsWith(QStringLiteral("estop"), Qt::CaseInsensitive))
+        m_robotDetail.clear();
+    refreshRobotStateBadge();
     m_rosLabel->setText(QStringLiteral("%1   ·   relatif chien   ·   %2")
                             .arg(m_ros.status())
                             .arg(QTime::currentTime().toString("HH:mm:ss")));

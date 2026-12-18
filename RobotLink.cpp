@@ -106,6 +106,10 @@ void RobotLink::handleObstaclesDatagram(const QByteArray &data)
         st.pick = o.value("pick").toBool(o.value("pick_busy").toBool(false));
         st.validating = o.value("validating").toBool(false);
         st.detail = o.value("detail").toString(o.value("status").toString());
+        const QString mode = o.value("mode").toString();
+        st.estop = o.value("estop").toBool(
+            mode.startsWith(QLatin1String("estop"))
+            || st.detail.startsWith(QLatin1String("estop"), Qt::CaseInsensitive));
         // Host-only relay — Connected requires odom/obstacles from the dog.
         emit robotStateReceived(st);
         return;

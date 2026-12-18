@@ -70,7 +70,7 @@ private:
     void sendRobotHeartbeat();
     void maybeEstopOnDisconnect(bool robotLive);
 
-    enum class RobotUiState { Disconnected, Connected, Patrouille, PickUp };
+    enum class RobotUiState { Disconnected, Connected, Patrouille, PickUp, Estop };
 
     MapView *m_view;
     RobotLink m_link;
@@ -118,6 +118,7 @@ private:
     bool m_linkSeen = false;
     bool m_patrolActive = false;
     bool m_pickActive = false;
+    bool m_estopActive = false;
     bool m_wasRobotLive = false;
     bool m_disconnectEstopSent = false;
     QString m_robotDetail;
